@@ -1,0 +1,18 @@
+# Database data volume (local only)
+db-data/
+
+# IDE
+.idea/
+
+# Maven
+target/
+*.class
+
+# Node
+node_modules/
+
+# Logs
+*.log
+
+# Frontend build
+dist/
