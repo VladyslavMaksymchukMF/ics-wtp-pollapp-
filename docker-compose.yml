@@ -1,0 +1,30 @@
+services:
+  backend:
+    build: ./myproject-backend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/pollapp
+      SPRING_DATASOURCE_USERNAME: pollapp
+      SPRING_DATASOURCE_PASSWORD: pollapp
+
+  frontend:
+    build: ./myproject-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: pollapp
+      MARIADB_USER: pollapp
+      MARIADB_PASSWORD: pollapp
+      MARIADB_ROOT_PASSWORD: rootpassword
+    volumes:
+      - ./myproject-backend/db/db-data:/var/lib/mysql
+    ports:
+      - "3308:3306"

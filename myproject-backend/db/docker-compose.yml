@@ -1,0 +1,12 @@
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: pollapp
+      MARIADB_USER: pollapp
+      MARIADB_PASSWORD: pollapp
+      MARIADB_ROOT_PASSWORD: rootpassword
+    volumes:
+      - ./db-data:/var/lib/mysql
+    ports:
+      - "3307:3306"
