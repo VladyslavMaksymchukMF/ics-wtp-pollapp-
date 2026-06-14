@@ -36,20 +36,20 @@ class AuthControllerTest {
 
     @Test
     void register_validRequest_returns201() throws Exception {
-        UserResponse response = new UserResponse(1L, "alice", "alice@example.com", "USER");
+        UserResponse response = new UserResponse(1L, "ben", "ben@example.com", "USER");
         when(userService.register(any())).thenReturn(response);
 
         RegisterRequest req = new RegisterRequest();
-        req.setUsername("alice");
-        req.setEmail("alice@example.com");
+        req.setUsername("ben");
+        req.setEmail("ben@example.com");
         req.setPassword("securepass");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.username").value("alice"))
-                .andExpect(jsonPath("$.email").value("alice@example.com"));
+                .andExpect(jsonPath("$.username").value("ben"))
+                .andExpect(jsonPath("$.email").value("ben@example.com"));
     }
 
     @Test
@@ -68,8 +68,8 @@ class AuthControllerTest {
     @Test
     void register_shortPassword_returns400() throws Exception {
         RegisterRequest req = new RegisterRequest();
-        req.setUsername("alice");
-        req.setEmail("alice@example.com");
+        req.setUsername("ben");
+        req.setEmail("ben@example.com");
         req.setPassword("short");
 
         mockMvc.perform(post("/api/auth/register")
@@ -81,8 +81,21 @@ class AuthControllerTest {
     @Test
     void register_invalidEmail_returns400() throws Exception {
         RegisterRequest req = new RegisterRequest();
-        req.setUsername("alice");
+        req.setUsername("ben");
         req.setEmail("not-an-email");
+        req.setPassword("securepass");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void register_usernameNotStartingWithB_returns400() throws Exception {
+        RegisterRequest req = new RegisterRequest();
+        req.setUsername("alice");
+        req.setEmail("alice@example.com");
         req.setPassword("securepass");
 
         mockMvc.perform(post("/api/auth/register")
@@ -96,8 +109,8 @@ class AuthControllerTest {
         when(userService.register(any())).thenThrow(new ConflictException("Username already taken"));
 
         RegisterRequest req = new RegisterRequest();
-        req.setUsername("alice");
-        req.setEmail("alice@example.com");
+        req.setUsername("ben");
+        req.setEmail("ben@example.com");
         req.setPassword("securepass");
 
         mockMvc.perform(post("/api/auth/register")

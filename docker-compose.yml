@@ -1,24 +1,35 @@
 services:
   backend:
     build: ./myproject-backend
+    container_name: myproject-backend
     ports:
       - "8080:8080"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/pollapp
       SPRING_DATASOURCE_USERNAME: pollapp
       SPRING_DATASOURCE_PASSWORD: pollapp
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   frontend:
     build: ./myproject-frontend
+    container_name: myproject-frontend
     ports:
       - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   db:
     image: mariadb:11
+    container_name: myproject-db
     environment:
       MARIADB_DATABASE: pollapp
       MARIADB_USER: pollapp
@@ -28,3 +39,9 @@ services:
       - ./myproject-backend/db/db-data:/var/lib/mysql
     ports:
       - "3308:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

@@ -2,12 +2,14 @@ package com.example.pollapp.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class RegisterRequest {
 
     @NotBlank
     @Size(min = 3, max = 50)
+    @Pattern(regexp = "^[Bb].*", message = "Username must start with the letter B")
     private String username;
 
     @NotBlank

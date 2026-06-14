@@ -1,12 +1,13 @@
 services:
   db:
     image: mariadb:11
+    container_name: myproject-db-dev
     environment:
       MARIADB_DATABASE: pollapp
       MARIADB_USER: pollapp
       MARIADB_PASSWORD: pollapp
       MARIADB_ROOT_PASSWORD: rootpassword
     volumes:
-      - ./db-data:/var/lib/mysql
+      - ./db-data-dev:/var/lib/mysql
     ports:
       - "3307:3306"
