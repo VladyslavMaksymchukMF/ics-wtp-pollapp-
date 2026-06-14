@@ -1,48 +1,58 @@
 package com.example.pollapp.controller;
 
-import com.example.pollapp.config.SecurityConfig;
 import com.example.pollapp.dto.RegisterRequest;
 import com.example.pollapp.dto.UserResponse;
-import com.example.pollapp.exception.NotFoundException;
 import com.example.pollapp.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(AuthController.class)
-@Import(SecurityConfig.class)
+@SpringBootTest(webEnvironment = WebEnvironment.MOCK)
 class SecurityRulesTest {
 
     @Autowired
-    private MockMvc mockMvc;
+    private WebApplicationContext context;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @MockBean
+    @MockitoBean
     private UserService userService;
 
-    @MockBean
+    @MockitoBean
     private UserDetailsService userDetailsService;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders
+                .webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
+    }
 
     @Test
     void getMe_withoutCredentials_returns401() throws Exception {
@@ -96,11 +106,11 @@ class SecurityRulesTest {
     @Test
     void register_withoutAuth_isPublic_returns201() throws Exception {
         when(userService.register(any()))
-                .thenReturn(new UserResponse(1L, "bob", "bob@example.com", "USER"));
+                .thenReturn(new UserResponse(1L, "alice", "alice@example.com", "USER"));
 
         RegisterRequest req = new RegisterRequest();
-        req.setUsername("bob");
-        req.setEmail("bob@example.com");
+        req.setUsername("alice");
+        req.setEmail("alice@example.com");
         req.setPassword("securepass");
 
         mockMvc.perform(post("/api/auth/register")
