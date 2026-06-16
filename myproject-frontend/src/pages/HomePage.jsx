@@ -1,4 +1,4 @@
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { isAuthenticated, clearCredentials, getCurrentUser } from '../api/auth';
 
 export default function HomePage() {
@@ -20,6 +20,7 @@ export default function HomePage() {
       <div className="jumbotron">
         <h1>Welcome, {user.username}!</h1>
         <p>Email: {user.email} &nbsp;|&nbsp; Role: {user.role}</p>
+        <Link to="/polls/new" className="btn btn-primary" style={{ marginRight: 8 }}>Create Poll</Link>
         <button className="btn btn-default" onClick={handleLogout}>Logout</button>
       </div>
     </div>
