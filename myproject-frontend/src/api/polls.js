@@ -1,31 +1,97 @@
 import { authFetch } from './auth';
 
-export async function createPoll({ title, description, dueDate, questions }) {
-  const body = {
-    title,
-    description: description || null,
-    dueDate: dueDate ? `${dueDate}T00:00:00` : null,
-    questions,
-  };
-
-  let res;
-  try {
-    res = await authFetch('/api/polls', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new Error('Not authenticated');
-  }
-
+async function handleResponse(res) {
   if (res.status === 401) throw new Error('Session expired. Please log in again.');
-  if (res.status === 409) throw new Error('Poll with this title already exists');
+  if (res.status === 404) throw new Error('Poll not found');
+  if (res.status === 409) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.detail ?? 'Conflict');
+  }
   if (res.status === 400) {
     const data = await res.json().catch(() => null);
     throw new Error(data?.detail ?? 'Validation failed');
   }
-  if (!res.ok) throw new Error('Failed to create poll');
+  if (!res.ok) throw new Error('Request failed');
+  return res;
+}
 
-  return res.json();
+async function apiFetch(path, options = {}) {
+  try {
+    return await authFetch(path, options);
+  } catch (err) {
+    // authFetch throws 'Not authenticated' when credentials are absent;
+    // fetch() itself throws TypeError on network failure — both are non-recoverable without re-auth
+    if (err.message === 'Not authenticated') throw new Error('Session expired. Please log in again.');
+    throw new Error('Network error. Please check your connection and try again.');
+  }
+}
+
+export async function getPolls() {
+  const res = await apiFetch('/api/polls');
+  return (await handleResponse(res)).json();
+}
+
+export async function getInvitedPolls() {
+  const res = await apiFetch('/api/polls/invited');
+  return (await handleResponse(res)).json();
+}
+
+export async function getPoll(id) {
+  const res = await apiFetch(`/api/polls/${id}`);
+  return (await handleResponse(res)).json();
+}
+
+export async function createPoll({ title, description, dueDate, questions }) {
+  const res = await apiFetch('/api/polls', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title,
+      description: description || null,
+      dueDate: dueDate ? `${dueDate}T00:00:00` : null,
+      questions,
+    }),
+  });
+  if (res.status === 409) throw new Error('Poll with this title already exists');
+  return (await handleResponse(res)).json();
+}
+
+export async function inviteUser(pollId, username) {
+  const res = await apiFetch(`/api/polls/${pollId}/invites`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username }),
+  });
+  return (await handleResponse(res)).json();
+}
+
+export async function removeInvite(pollId, username) {
+  const res = await apiFetch(`/api/polls/${pollId}/invites/${encodeURIComponent(username)}`, {
+    method: 'DELETE',
+  });
+  return (await handleResponse(res)).json();
+}
+
+export async function finishPoll(pollId) {
+  const res = await apiFetch(`/api/polls/${pollId}/finish`, { method: 'POST' });
+  return (await handleResponse(res)).json();
+}
+
+export async function submitAnswers(pollId, answers) {
+  const res = await apiFetch(`/api/polls/${pollId}/answers`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers }),
+  });
+  await handleResponse(res);
+}
+
+export async function getPollResults(pollId) {
+  const res = await apiFetch(`/api/polls/${pollId}/answers`);
+  return (await handleResponse(res)).json();
+}
+
+export async function getMyAnswers(pollId) {
+  const res = await apiFetch(`/api/polls/${pollId}/my-answers`);
+  return (await handleResponse(res)).json();
 }

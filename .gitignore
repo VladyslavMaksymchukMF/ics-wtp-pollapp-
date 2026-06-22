@@ -1,5 +1,6 @@
-# Database data volume (local only)
+# Database data volumes (local only)
 db-data/
+db-data-dev/
 
 # IDE
 .idea/

@@ -1,6 +1,7 @@
 package com.example.pollapp.service;
 
 import com.example.pollapp.dto.CreatePollRequest;
+import com.example.pollapp.dto.InviteRequest;
 import com.example.pollapp.dto.PollResponse;
 import com.example.pollapp.dto.QuestionResponse;
 import com.example.pollapp.exception.ConflictException;
@@ -11,6 +12,7 @@ import com.example.pollapp.model.User;
 import com.example.pollapp.repository.PollRepository;
 import com.example.pollapp.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,6 +28,36 @@ public class PollService {
         this.userRepository = userRepository;
     }
 
+    @Transactional(readOnly = true)
+    public PollResponse getById(Long id, String requesterUsername) {
+        Poll poll = pollRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Poll not found: " + id));
+        boolean isCreator = poll.getCreator().getUsername().equals(requesterUsername);
+        boolean isInvited = poll.getInvitedUsers().stream()
+                .anyMatch(u -> u.getUsername().equals(requesterUsername));
+        if (!isCreator && !isInvited) {
+            throw new NotFoundException("Poll not found: " + id);
+        }
+        return toResponse(poll);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PollResponse> listByCreator(String creatorUsername) {
+        return pollRepository.findAllByCreator_UsernameOrderByIdDesc(creatorUsername)
+                .stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PollResponse> listInvited(String username) {
+        return pollRepository.findAllByInvitedUsers_UsernameOrderByIdDesc(username)
+                .stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
     public PollResponse create(CreatePollRequest request, String creatorUsername) {
         if (pollRepository.existsByTitle(request.getTitle())) {
             throw new ConflictException("Poll with this title already exists");
@@ -55,9 +87,62 @@ public class PollService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public PollResponse invite(Long pollId, String targetUsername, String requesterUsername) {
+        Poll poll = pollRepository.findById(pollId)
+                .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
+        requireCreator(poll, requesterUsername);
+        if (poll.isFinished()) throw new ConflictException("Cannot invite to a finished poll");
+
+        User target = userRepository.findByUsername(targetUsername)
+                .orElseThrow(() -> new NotFoundException("User not found: " + targetUsername));
+        if (target.getUsername().equals(requesterUsername)) {
+            throw new ConflictException("Creator cannot invite themselves");
+        }
+        if (poll.getInvitedUsers().stream().anyMatch(u -> u.getUsername().equals(targetUsername))) {
+            throw new ConflictException("User already invited: " + targetUsername);
+        }
+
+        poll.getInvitedUsers().add(target);
+        return toResponse(pollRepository.save(poll));
+    }
+
+    @Transactional
+    public PollResponse removeInvite(Long pollId, String targetUsername, String requesterUsername) {
+        Poll poll = pollRepository.findById(pollId)
+                .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
+        requireCreator(poll, requesterUsername);
+        // Fix #6: mirror the finished guard that invite() already has
+        if (poll.isFinished()) throw new ConflictException("Cannot modify invites on a finished poll");
+
+        poll.getInvitedUsers().removeIf(u -> u.getUsername().equals(targetUsername));
+        return toResponse(pollRepository.save(poll));
+    }
+
+    @Transactional
+    public PollResponse finish(Long pollId, String requesterUsername) {
+        Poll poll = pollRepository.findById(pollId)
+                .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
+        requireCreator(poll, requesterUsername);
+        if (poll.isFinished()) throw new ConflictException("Poll is already finished");
+
+        poll.setFinished(true);
+        return toResponse(pollRepository.save(poll));
+    }
+
+    private void requireCreator(Poll poll, String username) {
+        if (!poll.getCreator().getUsername().equals(username)) {
+            throw new NotFoundException("Poll not found: " + poll.getId());
+        }
+    }
+
     private PollResponse toResponse(Poll poll) {
         List<QuestionResponse> questions = poll.getQuestions().stream()
                 .map(q -> new QuestionResponse(q.getId(), q.getQuestionText(), q.getAnswerType()))
+                .collect(Collectors.toList());
+        List<String> invitedUsernames = poll.getInvitedUsers().stream()
+                .map(User::getUsername)
+                .sorted()
                 .collect(Collectors.toList());
         return new PollResponse(
                 poll.getId(),
@@ -66,7 +151,8 @@ public class PollService {
                 poll.getDueDate(),
                 poll.isFinished(),
                 poll.getCreator().getUsername(),
-                questions
+                questions,
+                invitedUsernames
         );
     }
 }

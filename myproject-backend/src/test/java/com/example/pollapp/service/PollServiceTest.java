@@ -1,9 +1,11 @@
 package com.example.pollapp.service;
 
 import com.example.pollapp.dto.CreatePollRequest;
+    import com.example.pollapp.dto.CreateQuestionRequest;
 import com.example.pollapp.dto.PollResponse;
 import com.example.pollapp.exception.ConflictException;
 import com.example.pollapp.exception.NotFoundException;
+import com.example.pollapp.model.AnswerType;
 import com.example.pollapp.model.Poll;
 import com.example.pollapp.model.User;
 import com.example.pollapp.repository.PollRepository;
@@ -16,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -44,10 +47,15 @@ class PollServiceTest {
         creator.setEmail("alice@example.com");
         creator.setPassword("$hashed$");
 
+        CreateQuestionRequest q = new CreateQuestionRequest();
+        q.setQuestionText("Sample question");
+        q.setAnswerType(AnswerType.TEXT);
+
         validRequest = new CreatePollRequest();
         validRequest.setTitle("My Poll");
         validRequest.setDescription("Some description");
         validRequest.setDueDate(LocalDateTime.now().plusDays(7));
+        validRequest.setQuestions(List.of(q));
     }
 
     @Test
