@@ -3,6 +3,7 @@ package com.example.pollapp.controller;
 import com.example.pollapp.dto.CreatePollRequest;
 import com.example.pollapp.dto.InviteRequest;
 import com.example.pollapp.dto.PollResponse;
+import com.example.pollapp.dto.UpdatePollRequest;
 import com.example.pollapp.service.PollService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -53,6 +54,15 @@ public class PollController {
             @AuthenticationPrincipal UserDetails principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(pollService.create(request, principal.getUsername()));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Update poll title, description, dueDate (creator only, not finished)")
+    public ResponseEntity<PollResponse> update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdatePollRequest request,
+            @AuthenticationPrincipal UserDetails principal) {
+        return ResponseEntity.ok(pollService.update(id, request, principal.getUsername()));
     }
 
     @PostMapping("/{id}/invites")

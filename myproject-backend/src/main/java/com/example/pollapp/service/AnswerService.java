@@ -1,5 +1,6 @@
 package com.example.pollapp.service;
 
+import com.example.pollapp.dto.AggregateResultResponse;
 import com.example.pollapp.dto.AnswerEntryResponse;
 import com.example.pollapp.dto.MyAnswerResponse;
 import com.example.pollapp.dto.QuestionResultResponse;
@@ -7,6 +8,7 @@ import com.example.pollapp.dto.SubmitAnswerRequest;
 import com.example.pollapp.exception.ConflictException;
 import com.example.pollapp.exception.NotFoundException;
 import com.example.pollapp.model.Answer;
+import com.example.pollapp.model.AnswerType;
 import com.example.pollapp.model.Poll;
 import com.example.pollapp.model.Question;
 import com.example.pollapp.model.User;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -104,6 +107,46 @@ public class AnswerService {
                 })
                 .collect(Collectors.toList());
     }
+    @Transactional(readOnly = true)
+    public List<AggregateResultResponse> getAggregateResults(Long pollId, String requesterUsername) {
+        Poll poll = pollRepository.findById(pollId)
+                .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
+        if (!poll.getCreator().getUsername().equals(requesterUsername)) {
+            throw new NotFoundException("Poll not found: " + pollId);
+        }
+
+        List<Answer> allAnswers = answerRepository.findAllByQuestion_Poll_Id(pollId);
+        Map<Long, List<Answer>> byQuestion = allAnswers.stream()
+                .collect(Collectors.groupingBy(a -> a.getQuestion().getId()));
+
+        return poll.getQuestions().stream()
+                .map(q -> {
+                    List<Answer> answers = byQuestion.getOrDefault(q.getId(), List.of());
+                    Long countYes = null;
+                    Long countNo = null;
+                    Double average = null;
+
+                    if (q.getAnswerType() == AnswerType.BOOLEAN) {
+                        countYes = answers.stream().filter(a -> "true".equalsIgnoreCase(a.getValue())).count();
+                        countNo = answers.stream().filter(a -> "false".equalsIgnoreCase(a.getValue())).count();
+                    } else if (q.getAnswerType() == AnswerType.NUMERIC) {
+                        OptionalDouble avg = answers.stream()
+                                .mapToDouble(a -> {
+                                    try { return Double.parseDouble(a.getValue()); }
+                                    catch (NumberFormatException e) { return Double.NaN; }
+                                })
+                                .filter(v -> !Double.isNaN(v))
+                                .average();
+                        average = avg.isPresent() ? Math.round(avg.getAsDouble() * 100.0) / 100.0 : null;
+                    }
+
+                    return new AggregateResultResponse(
+                            q.getId(), q.getQuestionText(), q.getAnswerType(),
+                            countYes, countNo, average);
+                })
+                .collect(Collectors.toList());
+    }
+
     @Transactional(readOnly = true)
     public List<MyAnswerResponse> getMyAnswers(Long pollId, String username) {
         Poll poll = pollRepository.findById(pollId)

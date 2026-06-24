@@ -1,5 +1,6 @@
 package com.example.pollapp.controller;
 
+import com.example.pollapp.dto.AggregateResultResponse;
 import com.example.pollapp.dto.MyAnswerResponse;
 import com.example.pollapp.dto.QuestionResultResponse;
 import com.example.pollapp.dto.SubmitAnswersRequest;
@@ -50,5 +51,13 @@ public class AnswerController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails principal) {
         return ResponseEntity.ok(answerService.getMyAnswers(id, principal.getUsername()));
+    }
+
+    @GetMapping("/{id}/aggregates")
+    @Operation(summary = "Get aggregated results for a poll (creator only, finished poll)")
+    public ResponseEntity<List<AggregateResultResponse>> aggregates(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails principal) {
+        return ResponseEntity.ok(answerService.getAggregateResults(id, principal.getUsername()));
     }
 }

@@ -4,11 +4,13 @@ import com.example.pollapp.dto.CreatePollRequest;
 import com.example.pollapp.dto.InviteRequest;
 import com.example.pollapp.dto.PollResponse;
 import com.example.pollapp.dto.QuestionResponse;
+import com.example.pollapp.dto.UpdatePollRequest;
 import com.example.pollapp.exception.ConflictException;
 import com.example.pollapp.exception.NotFoundException;
 import com.example.pollapp.model.Poll;
 import com.example.pollapp.model.Question;
 import com.example.pollapp.model.User;
+import com.example.pollapp.repository.AnswerRepository;
 import com.example.pollapp.repository.PollRepository;
 import com.example.pollapp.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -22,10 +24,12 @@ public class PollService {
 
     private final PollRepository pollRepository;
     private final UserRepository userRepository;
+    private final AnswerRepository answerRepository;
 
-    public PollService(PollRepository pollRepository, UserRepository userRepository) {
+    public PollService(PollRepository pollRepository, UserRepository userRepository, AnswerRepository answerRepository) {
         this.pollRepository = pollRepository;
         this.userRepository = userRepository;
+        this.answerRepository = answerRepository;
     }
 
     @Transactional(readOnly = true)
@@ -51,8 +55,9 @@ public class PollService {
 
     @Transactional(readOnly = true)
     public List<PollResponse> listInvited(String username) {
-        return pollRepository.findAllByInvitedUsers_UsernameOrderByIdDesc(username)
+        return pollRepository.findAllByInvitedUsers_UsernameOrderByDueDateDesc(username)
                 .stream()
+                .filter(poll -> !answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(poll.getId(), username))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
@@ -88,6 +93,23 @@ public class PollService {
     }
 
     @Transactional
+    public PollResponse update(Long pollId, UpdatePollRequest request, String requesterUsername) {
+        Poll poll = pollRepository.findById(pollId)
+                .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
+        requireCreator(poll, requesterUsername);
+        if (poll.isFinished()) throw new ConflictException("Cannot update a finished poll");
+
+        if (!poll.getTitle().equals(request.getTitle()) && pollRepository.existsByTitle(request.getTitle())) {
+            throw new ConflictException("Poll with this title already exists");
+        }
+
+        poll.setTitle(request.getTitle());
+        poll.setDescription(request.getDescription());
+        poll.setDueDate(request.getDueDate());
+        return toResponse(pollRepository.save(poll));
+    }
+
+    @Transactional
     public PollResponse invite(Long pollId, String targetUsername, String requesterUsername) {
         Poll poll = pollRepository.findById(pollId)
                 .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
@@ -101,6 +123,9 @@ public class PollService {
         }
         if (poll.getInvitedUsers().stream().anyMatch(u -> u.getUsername().equals(targetUsername))) {
             throw new ConflictException("User already invited: " + targetUsername);
+        }
+        if (poll.getInvitedUsers().size() >= 3) {
+            throw new ConflictException("Cannot invite more than 3 users to a poll");
         }
 
         poll.getInvitedUsers().add(target);

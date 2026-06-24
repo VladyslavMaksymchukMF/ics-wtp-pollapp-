@@ -14,5 +14,5 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
 
     List<Poll> findAllByCreator_UsernameOrderByIdDesc(String username);
 
-    List<Poll> findAllByInvitedUsers_UsernameOrderByIdDesc(String username);
+    List<Poll> findAllByInvitedUsers_UsernameOrderByDueDateDesc(String username);
 }

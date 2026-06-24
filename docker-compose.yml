@@ -8,9 +8,9 @@ services:
       db:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/pollapp
+      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/myproject
       SPRING_DATASOURCE_USERNAME: pollapp
-      SPRING_DATASOURCE_PASSWORD: pollapp
+      SPRING_DATASOURCE_PASSWORD: asdf1234
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
       interval: 10s
@@ -29,12 +29,12 @@ services:
 
   db:
     image: mariadb:11
-    container_name: myproject-db
+    container_name: db
     environment:
-      MARIADB_DATABASE: pollapp
+      MARIADB_DATABASE: myproject
       MARIADB_USER: pollapp
-      MARIADB_PASSWORD: pollapp
-      MARIADB_ROOT_PASSWORD: rootpassword
+      MARIADB_PASSWORD: asdf1234
+      MARIADB_ROOT_PASSWORD: asdf1234
     volumes:
       - ./myproject-backend/db/db-data:/var/lib/mysql
     ports:

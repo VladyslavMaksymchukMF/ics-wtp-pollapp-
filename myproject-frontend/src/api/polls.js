@@ -77,6 +77,19 @@ export async function finishPoll(pollId) {
   return (await handleResponse(res)).json();
 }
 
+export async function updatePoll(pollId, { title, description, dueDate }) {
+  const res = await apiFetch(`/api/polls/${pollId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title,
+      description: description || null,
+      dueDate: dueDate ? `${dueDate}T00:00:00` : null,
+    }),
+  });
+  return (await handleResponse(res)).json();
+}
+
 export async function submitAnswers(pollId, answers) {
   const res = await apiFetch(`/api/polls/${pollId}/answers`, {
     method: 'POST',
@@ -93,5 +106,10 @@ export async function getPollResults(pollId) {
 
 export async function getMyAnswers(pollId) {
   const res = await apiFetch(`/api/polls/${pollId}/my-answers`);
+  return (await handleResponse(res)).json();
+}
+
+export async function getPollAggregates(pollId) {
+  const res = await apiFetch(`/api/polls/${pollId}/aggregates`);
   return (await handleResponse(res)).json();
 }

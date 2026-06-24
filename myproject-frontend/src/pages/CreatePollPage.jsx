@@ -45,12 +45,14 @@ export default function CreatePollPage() {
   const today = new Date().toISOString().split('T')[0];
 
   return (
-    <div className="container" style={{ maxWidth: 560, marginTop: 60 }}>
+    <div className="container py-4">
+      <div className="row justify-content-center">
+      <div className="col-12 col-md-8 col-lg-6">
       <h2>Create Poll</h2>
       {error && <div className="alert alert-danger">{error}</div>}
       <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Title</label>
+        <div className="mb-3">
+          <label className="form-label">Title</label>
           <input
             className="form-control"
             name="title"
@@ -60,8 +62,8 @@ export default function CreatePollPage() {
             maxLength={200}
           />
         </div>
-        <div className="form-group" style={{ marginTop: 12 }}>
-          <label>Description</label>
+        <div className="mb-3">
+          <label className="form-label">Description</label>
           <textarea
             className="form-control"
             name="description"
@@ -70,8 +72,8 @@ export default function CreatePollPage() {
             rows={3}
           />
         </div>
-        <div className="form-group" style={{ marginTop: 12 }}>
-          <label>Due Date</label>
+        <div className="mb-3">
+          <label className="form-label">Due Date</label>
           <input
             className="form-control"
             type="date"
@@ -82,21 +84,12 @@ export default function CreatePollPage() {
           />
         </div>
 
-        <div style={{ marginTop: 20 }}>
-          <label><strong>Questions</strong></label>
+        <div className="mb-3">
+          <label className="form-label fw-bold">Questions</label>
           {questions.map((q, i) => (
-            <div
-              key={i}
-              style={{
-                border: '1px solid #ddd',
-                borderRadius: 4,
-                padding: 12,
-                marginTop: 8,
-                background: '#fafafa',
-              }}
-            >
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                <div style={{ flex: 1 }}>
+            <div key={i} className="border rounded p-3 mb-2" style={{ background: '#fafafa' }}>
+              <div className="d-flex gap-2 align-items-start">
+                <div className="flex-grow-1">
                   <input
                     className="form-control"
                     placeholder={`Question ${i + 1}`}
@@ -106,7 +99,7 @@ export default function CreatePollPage() {
                   />
                 </div>
                 <select
-                  className="form-control"
+                  className="form-select"
                   style={{ width: 130 }}
                   value={q.answerType}
                   onChange={(e) => updateQuestion(i, 'answerType', e.target.value)}
@@ -129,23 +122,22 @@ export default function CreatePollPage() {
           ))}
           <button
             type="button"
-            className="btn btn-default"
-            style={{ marginTop: 8 }}
+            className="btn btn-outline-secondary btn-sm mt-1"
             onClick={addQuestion}
           >
             + Add Question
           </button>
         </div>
 
-        <div style={{ marginTop: 20 }}>
+        <div className="d-flex gap-2 mt-3">
           <button className="btn btn-primary" type="submit" disabled={loading}>
             {loading ? 'Creating...' : 'Create Poll'}
           </button>
-          <Link to="/" className="btn btn-default" style={{ marginLeft: 8 }}>
-            Cancel
-          </Link>
+          <Link to="/" className="btn btn-secondary">Cancel</Link>
         </div>
       </form>
+      </div>
+      </div>
     </div>
   );
 }

@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Navigate, Link } from 'react-router-dom';
 import { isAuthenticated, getCurrentUser } from '../api/auth';
 import {
-  getPoll, getPollResults, getMyAnswers,
-  inviteUser, removeInvite, finishPoll, submitAnswers,
+  getPoll, getPollResults, getMyAnswers, getPollAggregates,
+  inviteUser, removeInvite, finishPoll, submitAnswers, updatePoll,
 } from '../api/polls';
 
 const TYPE_LABEL = { TEXT: 'Text', BOOLEAN: 'Yes / No', NUMERIC: 'Number' };
@@ -28,6 +28,8 @@ function AnswerInput({ question, value, onChange }) {
     return (
       <input
         type="number"
+        min="1"
+        max="5"
         {...common}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
@@ -54,6 +56,7 @@ export default function PollDetailPage() {
 
   const [poll, setPoll] = useState(null);
   const [results, setResults] = useState(null);
+  const [aggregates, setAggregates] = useState(null);
   const [myAnswers, setMyAnswers] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -62,6 +65,11 @@ export default function PollDetailPage() {
   const [inviteError, setInviteError] = useState('');
   const [inviteLoading, setInviteLoading] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+
+  const [editMode, setEditMode] = useState(false);
+  const [editForm, setEditForm] = useState({ title: '', description: '', dueDate: '' });
+  const [editError, setEditError] = useState('');
+  const [editLoading, setEditLoading] = useState(false);
 
   const [answerValues, setAnswerValues] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -74,6 +82,7 @@ export default function PollDetailPage() {
         setPoll(pollData);
         if (pollData.creatorUsername === currentUser.username) {
           setResults(await getPollResults(id));
+          setAggregates(await getPollAggregates(id));
         } else {
           setMyAnswers(await getMyAnswers(id));
         }
@@ -86,6 +95,30 @@ export default function PollDetailPage() {
     };
     load();
   }, [id]);
+
+  const openEdit = () => {
+    setEditForm({
+      title: poll.title,
+      description: poll.description ?? '',
+      dueDate: poll.dueDate ? poll.dueDate.slice(0, 10) : '',
+    });
+    setEditError('');
+    setEditMode(true);
+  };
+
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    setEditError('');
+    setEditLoading(true);
+    try {
+      setPoll(await updatePoll(id, editForm));
+      setEditMode(false);
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setEditLoading(false);
+    }
+  };
 
   const handleInvite = async (e) => {
     e.preventDefault();
@@ -112,12 +145,14 @@ export default function PollDetailPage() {
 
   const handleFinish = async () => {
     try {
-      const [updatedPoll, updatedResults] = await Promise.all([
+      const [updatedPoll, updatedResults, updatedAggregates] = await Promise.all([
         finishPoll(id),
         getPollResults(id),
+        getPollAggregates(id),
       ]);
       setPoll(updatedPoll);
       setResults(updatedResults);
+      setAggregates(updatedAggregates);
       setConfirmFinish(false);
     } catch (err) {
       setError(err.message);
@@ -143,13 +178,13 @@ export default function PollDetailPage() {
     }
   };
 
-  if (loading) return <div className="container" style={{ marginTop: 40 }}><p>Loading...</p></div>;
+  if (loading) return <div className="container mt-4"><p>Loading...</p></div>;
 
   if (error) {
     return (
-      <div className="container" style={{ marginTop: 40 }}>
+      <div className="container mt-4">
         <div className="alert alert-danger">{error}</div>
-        <Link to="/" className="btn btn-default">Back</Link>
+        <Link to="/" className="btn btn-secondary">Back</Link>
       </div>
     );
   }
@@ -158,48 +193,95 @@ export default function PollDetailPage() {
   const hasAnswered = myAnswers !== null && myAnswers.length > 0;
 
   return (
-    <div className="container" style={{ maxWidth: 720, marginTop: 40 }}>
-      <Link to="/" className="btn btn-default btn-sm" style={{ marginBottom: 20 }}>
-        &larr; Back
-      </Link>
+    <div className="container py-4">
+      <div className="row justify-content-center">
+      <div className="col-12 col-md-10 col-lg-8">
+      <Link to="/" className="btn btn-secondary btn-sm mb-3">&larr; Back</Link>
 
-      {/* ── Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <h2 style={{ marginTop: 0 }}>{poll.title}</h2>
-        <span className={`label label-${poll.finished ? 'default' : 'success'}`} style={{ fontSize: 14 }}>
+      {/* Header */}
+      <div className="d-flex justify-content-between align-items-start">
+        <h2 className="mt-0">{poll.title}</h2>
+        <span className={`badge ${poll.finished ? 'bg-secondary' : 'bg-success'}`} style={{ fontSize: 14 }}>
           {poll.finished ? 'Finished' : 'Active'}
         </span>
       </div>
 
       {poll.description && <p className="text-muted">{poll.description}</p>}
 
-      <dl className="dl-horizontal">
-        <dt>Creator</dt><dd>{poll.creatorUsername}</dd>
-        <dt>Due date</dt><dd>{poll.dueDate ? poll.dueDate.slice(0, 10) : '—'}</dd>
-        <dt>Questions</dt><dd>{poll.questions.length}</dd>
+      <dl className="row">
+        <dt className="col-sm-3">Creator</dt><dd className="col-sm-9">{poll.creatorUsername}</dd>
+        <dt className="col-sm-3">Due date</dt><dd className="col-sm-9">{poll.dueDate ? poll.dueDate.slice(0, 10) : '—'}</dd>
+        <dt className="col-sm-3">Questions</dt><dd className="col-sm-9">{poll.questions.length}</dd>
       </dl>
 
       <hr />
 
-      {/* ══════════════ CREATOR VIEW ══════════════ */}
+      {/* CREATOR VIEW */}
       {isCreator && (
         <>
-          {/* Invited users */}
+          {!poll.finished && (
+            <div className="mb-3">
+              {!editMode ? (
+                <button className="btn btn-outline-secondary btn-sm" onClick={openEdit}>
+                  Edit Poll
+                </button>
+              ) : (
+                <form onSubmit={handleEdit} className="border rounded p-3 mb-3" style={{ background: '#f8f9fa' }}>
+                  <h5>Edit Poll</h5>
+                  {editError && <div className="alert alert-danger py-1">{editError}</div>}
+                  <div className="mb-2">
+                    <label className="form-label">Title</label>
+                    <input
+                      className="form-control"
+                      value={editForm.title}
+                      onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                      required
+                      maxLength={200}
+                    />
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label">Description</label>
+                    <textarea
+                      className="form-control"
+                      rows={2}
+                      value={editForm.description}
+                      onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                    />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label">Due Date</label>
+                    <input
+                      type="date"
+                      className="form-control"
+                      value={editForm.dueDate}
+                      onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
+                    />
+                  </div>
+                  <div className="d-flex gap-2">
+                    <button className="btn btn-primary btn-sm" type="submit" disabled={editLoading}>
+                      {editLoading ? 'Saving…' : 'Save'}
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditMode(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
           <h4>Invited users</h4>
           {inviteError && <div className="alert alert-danger">{inviteError}</div>}
 
           {poll.invitedUsernames.length === 0 ? (
             <p className="text-muted">No users invited yet.</p>
           ) : (
-            <ul className="list-group" style={{ marginBottom: 12 }}>
+            <ul className="list-group mb-3">
               {poll.invitedUsernames.map((u) => (
-                <li key={u} className="list-group-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <li key={u} className="list-group-item d-flex justify-content-between align-items-center">
                   {u}
                   {!poll.finished && (
-                    <button
-                      className="btn btn-danger btn-xs"
-                      onClick={() => handleRemoveInvite(u)}
-                    >
+                    <button className="btn btn-danger btn-sm" onClick={() => handleRemoveInvite(u)}>
                       Remove
                     </button>
                   )}
@@ -209,7 +291,7 @@ export default function PollDetailPage() {
           )}
 
           {!poll.finished && (
-            <form onSubmit={handleInvite} style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
+            <form onSubmit={handleInvite} className="d-flex gap-2 mb-4">
               <input
                 className="form-control"
                 placeholder="Username to invite"
@@ -218,15 +300,14 @@ export default function PollDetailPage() {
                 required
                 style={{ maxWidth: 260 }}
               />
-              <button className="btn btn-default" type="submit" disabled={inviteLoading}>
+              <button className="btn btn-outline-primary" type="submit" disabled={inviteLoading}>
                 {inviteLoading ? 'Inviting…' : 'Invite'}
               </button>
             </form>
           )}
 
-          {/* Finish poll */}
           {!poll.finished && (
-            <div style={{ marginBottom: 24 }}>
+            <div className="mb-4">
               {!confirmFinish ? (
                 <button className="btn btn-warning" onClick={() => setConfirmFinish(true)}>
                   Finish Poll
@@ -236,7 +317,7 @@ export default function PollDetailPage() {
                   Close this poll?{' '}
                   <button className="btn btn-danger btn-sm" onClick={handleFinish}>Yes, close</button>
                   {' '}
-                  <button className="btn btn-default btn-sm" onClick={() => setConfirmFinish(false)}>Cancel</button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => setConfirmFinish(false)}>Cancel</button>
                 </span>
               )}
             </div>
@@ -244,22 +325,21 @@ export default function PollDetailPage() {
 
           <hr />
 
-          {/* Results */}
           <h4>Results</h4>
           {results && results.length > 0 ? (
             results.map((qr) => (
-              <div key={qr.questionId} className="panel panel-default" style={{ marginBottom: 12 }}>
-                <div className="panel-heading">
+              <div key={qr.questionId} className="card mb-3">
+                <div className="card-header d-flex justify-content-between align-items-center">
                   <strong>{qr.questionText}</strong>
-                  <span className="label label-info" style={{ marginLeft: 8 }}>
+                  <span className="badge bg-info text-dark">
                     {TYPE_LABEL[qr.answerType] ?? qr.answerType}
                   </span>
                 </div>
-                <div className="panel-body" style={{ padding: '8px 16px' }}>
+                <div className="card-body p-2">
                   {qr.answers.length === 0 ? (
                     <span className="text-muted">No answers yet.</span>
                   ) : (
-                    <table className="table table-condensed" style={{ marginBottom: 0 }}>
+                    <table className="table table-sm mb-0">
                       <thead><tr><th>User</th><th>Answer</th></tr></thead>
                       <tbody>
                         {qr.answers.map((a) => (
@@ -277,10 +357,38 @@ export default function PollDetailPage() {
           ) : (
             <p className="text-muted">No answers submitted yet.</p>
           )}
+
+          {aggregates && aggregates.some(a => a.answerType === 'BOOLEAN' || a.answerType === 'NUMERIC') && (
+            <>
+              <hr />
+              <h4>Aggregated Results</h4>
+              {aggregates.map((ag) => {
+                if (ag.answerType === 'TEXT') return null;
+                return (
+                  <div key={ag.questionId} className="card mb-2">
+                    <div className="card-body py-2 px-3">
+                      <strong>{ag.questionText}</strong>
+                      {ag.answerType === 'BOOLEAN' && (
+                        <span className="ms-3">
+                          <span className="badge bg-success me-1">Yes: {ag.countYes ?? 0}</span>
+                          <span className="badge bg-danger">No: {ag.countNo ?? 0}</span>
+                        </span>
+                      )}
+                      {ag.answerType === 'NUMERIC' && (
+                        <span className="ms-3 text-muted">
+                          Average: <strong>{ag.average != null ? ag.average : '—'}</strong>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
         </>
       )}
 
-      {/* ══════════════ INVITED USER VIEW ══════════════ */}
+      {/* INVITED USER VIEW */}
       {!isCreator && (
         <>
           {hasAnswered ? (
@@ -291,9 +399,9 @@ export default function PollDetailPage() {
                 {poll.questions.map((q) => {
                   const ans = myAnswers.find((a) => a.questionId === q.id);
                   return (
-                    <li key={q.id} style={{ marginBottom: 8 }}>
+                    <li key={q.id} className="mb-2">
                       <strong>{q.questionText}</strong>
-                      <span className="label label-info" style={{ marginLeft: 6 }}>
+                      <span className="badge bg-info text-dark ms-2">
                         {TYPE_LABEL[q.answerType] ?? q.answerType}
                       </span>
                       <br />
@@ -311,10 +419,10 @@ export default function PollDetailPage() {
               {submitError && <div className="alert alert-danger">{submitError}</div>}
               <form onSubmit={handleSubmitAnswers}>
                 {poll.questions.map((q, i) => (
-                  <div key={q.id} className="form-group" style={{ marginBottom: 16 }}>
-                    <label>
+                  <div key={q.id} className="mb-3">
+                    <label className="form-label">
                       {i + 1}. {q.questionText}
-                      <span className="label label-info" style={{ marginLeft: 8, fontWeight: 'normal' }}>
+                      <span className="badge bg-info text-dark ms-2" style={{ fontWeight: 'normal' }}>
                         {TYPE_LABEL[q.answerType] ?? q.answerType}
                       </span>
                     </label>
@@ -333,6 +441,8 @@ export default function PollDetailPage() {
           )}
         </>
       )}
+      </div>
+      </div>
     </div>
   );
 }

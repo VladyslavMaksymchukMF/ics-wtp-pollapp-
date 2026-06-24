@@ -49,6 +49,19 @@ export async function register(username, email, password) {
   return res.json();
 }
 
+export async function fetchMe() {
+  const res = await authFetch('/api/auth/me');
+  if (res.status === 401) {
+    clearCredentials();
+    throw new Error('Session expired. Please log in again.');
+  }
+  if (!res.ok) throw new Error('Failed to fetch user data');
+  const user = await res.json();
+  _currentUser = user;
+  sessionStorage.setItem('auth_user', JSON.stringify(user));
+  return user;
+}
+
 export async function login(username, password) {
   const encoded = btoa(`${username}:${password}`);
   const res = await fetch(`${BASE_URL}/api/auth/me`, {
