@@ -26,14 +26,18 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   db:
     image: mariadb:11
     container_name: db
     environment:
       MARIADB_DATABASE: myproject
-      MARIADB_USER: pollapp
-      MARIADB_PASSWORD: asdf1234
       MARIADB_ROOT_PASSWORD: asdf1234
     volumes:
       - ./myproject-backend/db/db-data:/var/lib/mysql

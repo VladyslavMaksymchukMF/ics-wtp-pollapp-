@@ -1,6 +1,5 @@
 package com.example.pollapp.dto;
 
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -14,7 +13,9 @@ public class UpdatePollRequest {
 
     private String description;
 
-    @Future
+    // No @Future here intentionally: the frontend re-sends the existing dueDate when editing
+    // title/description, so we cannot reject a currently-past date outright. Instead, PollService.update()
+    // validates @Future only when the caller is explicitly setting a NEW date that differs from the current one.
     private LocalDateTime dueDate;
 
     public String getTitle() { return title; }

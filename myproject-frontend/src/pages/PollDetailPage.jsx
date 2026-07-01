@@ -28,8 +28,6 @@ function AnswerInput({ question, value, onChange }) {
     return (
       <input
         type="number"
-        min="1"
-        max="5"
         {...common}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
@@ -49,8 +47,6 @@ function AnswerInput({ question, value, onChange }) {
 export default function PollDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-
-  if (!isAuthenticated()) return <Navigate to="/login" replace />;
 
   const currentUser = getCurrentUser();
 
@@ -77,6 +73,7 @@ export default function PollDetailPage() {
 
   useEffect(() => {
     const load = async () => {
+      if (!currentUser) { navigate('/login'); return; }
       try {
         const pollData = await getPoll(id);
         setPoll(pollData);
@@ -95,6 +92,8 @@ export default function PollDetailPage() {
     };
     load();
   }, [id]);
+
+  if (!isAuthenticated()) return <Navigate to="/login" replace />;
 
   const openEdit = () => {
     setEditForm({
@@ -255,6 +254,7 @@ export default function PollDetailPage() {
                       className="form-control"
                       value={editForm.dueDate}
                       onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
+                      min={new Date().toISOString().split('T')[0]}
                     />
                   </div>
                   <div className="d-flex gap-2">

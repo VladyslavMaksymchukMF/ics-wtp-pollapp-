@@ -46,8 +46,6 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  if (!isAuthenticated()) return <Navigate to="/login" replace />;
-
   useEffect(() => {
     Promise.all([getPolls(), getInvitedPolls()])
       .then(([mine, invited]) => {
@@ -60,6 +58,8 @@ export default function HomePage() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  if (!isAuthenticated()) return <Navigate to="/login" replace />;
 
   return (
     <div className="container py-4">

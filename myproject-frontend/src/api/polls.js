@@ -48,7 +48,9 @@ export async function createPoll({ title, description, dueDate, questions }) {
     body: JSON.stringify({
       title,
       description: description || null,
-      dueDate: dueDate ? `${dueDate}T00:00:00` : null,
+      // Expand date-only picker value to end-of-day so today's date still passes @Future validation.
+      // Assumes server and browser share the same timezone (true for same-host / Docker deployments).
+      dueDate: dueDate ? `${dueDate}T23:59:59` : null,
       questions,
     }),
   });
@@ -84,7 +86,7 @@ export async function updatePoll(pollId, { title, description, dueDate }) {
     body: JSON.stringify({
       title,
       description: description || null,
-      dueDate: dueDate ? `${dueDate}T00:00:00` : null,
+      dueDate: dueDate ? `${dueDate}T23:59:59` : null,
     }),
   });
   return (await handleResponse(res)).json();

@@ -8,11 +8,9 @@ import java.util.Optional;
 
 public interface PollRepository extends JpaRepository<Poll, Long> {
 
-    Optional<Poll> findByTitle(String title);
-
     boolean existsByTitle(String title);
 
-    List<Poll> findAllByCreator_UsernameOrderByIdDesc(String username);
+    List<Poll> findAllByCreator_UsernameOrderByDueDateDesc(String username);
 
     List<Poll> findAllByInvitedUsers_UsernameOrderByDueDateDesc(String username);
 }

@@ -1,7 +1,6 @@
 package com.example.pollapp.service;
 
 import com.example.pollapp.dto.CreatePollRequest;
-import com.example.pollapp.dto.InviteRequest;
 import com.example.pollapp.dto.PollResponse;
 import com.example.pollapp.dto.QuestionResponse;
 import com.example.pollapp.dto.UpdatePollRequest;
@@ -16,6 +15,7 @@ import com.example.pollapp.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -47,7 +47,7 @@ public class PollService {
 
     @Transactional(readOnly = true)
     public List<PollResponse> listByCreator(String creatorUsername) {
-        return pollRepository.findAllByCreator_UsernameOrderByIdDesc(creatorUsername)
+        return pollRepository.findAllByCreator_UsernameOrderByDueDateDesc(creatorUsername)
                 .stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
@@ -64,6 +64,7 @@ public class PollService {
 
     @Transactional
     public PollResponse create(CreatePollRequest request, String creatorUsername) {
+        // Title uniqueness is enforced globally (across all users), matching the DB unique constraint on Poll.title.
         if (pollRepository.existsByTitle(request.getTitle())) {
             throw new ConflictException("Poll with this title already exists");
         }
@@ -101,6 +102,16 @@ public class PollService {
 
         if (!poll.getTitle().equals(request.getTitle()) && pollRepository.existsByTitle(request.getTitle())) {
             throw new ConflictException("Poll with this title already exists");
+        }
+
+        // If caller is explicitly setting a NEW due date (different calendar date), it must be in the future.
+        // Re-sending the current (possibly past) due date — including with a different time component —
+        // is allowed so that editing title/description does not fail on an expired poll.
+        if (request.getDueDate() != null
+                && (poll.getDueDate() == null
+                        || !request.getDueDate().toLocalDate().equals(poll.getDueDate().toLocalDate()))
+                && !request.getDueDate().isAfter(LocalDateTime.now())) {
+            throw new ConflictException("New due date must be in the future");
         }
 
         poll.setTitle(request.getTitle());

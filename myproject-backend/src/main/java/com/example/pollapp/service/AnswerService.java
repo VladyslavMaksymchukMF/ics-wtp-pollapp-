@@ -73,6 +73,26 @@ public class AnswerService {
         Map<Long, Question> questionMap = poll.getQuestions().stream()
                 .collect(Collectors.toMap(Question::getId, q -> q));
 
+        // Validate value against answer type before persisting
+        for (SubmitAnswerRequest req : requests) {
+            Question question = questionMap.get(req.getQuestionId());
+            String value = req.getValue();
+            if (question.getAnswerType() == AnswerType.BOOLEAN) {
+                if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+                    throw new ConflictException("BOOLEAN question requires 'true' or 'false'");
+                }
+            } else if (question.getAnswerType() == AnswerType.NUMERIC) {
+                try {
+                    double parsed = Double.parseDouble(value);
+                    if (!Double.isFinite(parsed)) {
+                        throw new ConflictException("NUMERIC question requires a finite number");
+                    }
+                } catch (NumberFormatException e) {
+                    throw new ConflictException("NUMERIC question requires a valid number");
+                }
+            }
+        }
+
         List<Answer> answers = requests.stream().map(req -> {
             Answer a = new Answer();
             a.setQuestion(questionMap.get(req.getQuestionId()));
@@ -158,7 +178,7 @@ public class AnswerService {
 
         if (!isInvited && !hasAnswered) throw new NotFoundException("Poll not found: " + pollId);
 
-        return answerRepository.findAllByQuestion_Poll_IdAndRespondent_Username(pollId, username)
+        return answerRepository.findAllByQuestion_Poll_IdAndRespondent_UsernameOrderByQuestion_IdAsc(pollId, username)
                 .stream()
                 .map(a -> new MyAnswerResponse(a.getQuestion().getId(), a.getValue()))
                 .collect(Collectors.toList());

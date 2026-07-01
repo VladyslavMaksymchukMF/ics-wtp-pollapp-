@@ -7,7 +7,7 @@ A polling web application built with Spring Boot (backend) and React + Vite (fro
 | Layer    | Technology                                          |
 |----------|-----------------------------------------------------|
 | Backend  | Java 25, Spring Boot 4, Spring Security, Spring JPA |
-| Frontend | React 18, Vite 5, React Router, Bootstrap 3         |
+| Frontend | React 18, Vite 5, React Router, Bootstrap 5         |
 | Database | MariaDB 11                                          |
 | API docs | SpringDoc OpenAPI (Swagger UI)                      |
 | Runtime  | Docker / Docker Compose                             |
@@ -22,19 +22,21 @@ ics-wtp-pollapp/
 │   │   └── docker-compose.yml       # Dev-only DB (exposes port 3307)
 │   ├── src/
 │   │   ├── main/java/com/example/pollapp/
-│   │   │   ├── config/              # Security & CORS config
-│   │   │   ├── controller/          # AuthController, PollController
+│   │   │   ├── config/              # Security & CORS config, SchemaCleanup
+│   │   │   ├── controller/          # AuthController, PollController, AnswerController
 │   │   │   ├── dto/                 # Request / response DTOs
 │   │   │   ├── exception/           # ConflictException, NotFoundException
-│   │   │   ├── model/               # User, Poll, Question, AnswerType
-│   │   │   ├── repository/          # UserRepository, PollRepository
-│   │   │   └── service/             # UserService, PollService
-│   │   └── test/                    # JUnit 5 tests (H2 in-memory)
+│   │   │   ├── model/               # User, Poll, Question, Answer, AnswerType
+│   │   │   ├── repository/          # UserRepository, PollRepository, AnswerRepository
+│   │   │   └── service/             # UserService, PollService, AnswerService
+│   │   └── test/                    # JUnit 5 + Mockito unit tests (H2 in-memory)
 │   └── pom.xml
 └── myproject-frontend/
     ├── src/
     │   ├── api/                     # auth.js, polls.js (fetch wrappers)
-    │   └── pages/                   # LoginPage, RegisterPage, HomePage, CreatePollPage
+    │   ├── components/              # Navbar
+    │   └── pages/                   # LoginPage, RegisterPage, HomePage,
+    │                                #   CreatePollPage, PollDetailPage
     ├── nginx.conf
     └── package.json
 ```
@@ -42,24 +44,48 @@ ics-wtp-pollapp/
 ## Domain model
 
 ```
-User ──< Poll >── Question
+User ──< Poll >── Question ──< Answer >── User (respondent)
          │
          └── invited_users (ManyToMany → User)
 ```
 
-- **User** — `username` (3–50 chars), `email`, `password` (BCrypt), `role`
-- **Poll** — `title` (unique, max 200), `description`, `dueDate` (future), `finished`, linked to a creator
+- **User** — `username` (3–50 chars), `email`, `password` (BCrypt)
+- **Poll** — `title` (unique, max 200), `description`, `dueDate`, `finished`, linked to a creator
 - **Question** — `questionText`, `answerType` (`TEXT` | `BOOLEAN` | `NUMERIC`), belongs to a Poll
+- **Answer** — `value` (string), linked to a Question and a respondent User
 
 ## API reference
 
 Authentication uses **HTTP Basic** on every protected request.
 
-| Method | Path                  | Auth     | Description                  |
-|--------|-----------------------|----------|------------------------------|
-| POST   | `/api/auth/register`  | public   | Register a new user          |
-| GET    | `/api/auth/me`        | required | Get the authenticated user   |
-| POST   | `/api/polls`          | required | Create a poll with questions |
+### Auth
+
+| Method | Path                 | Auth     | Description                |
+|--------|----------------------|----------|----------------------------|
+| POST   | `/api/auth/register` | public   | Register a new user        |
+| GET    | `/api/auth/me`       | required | Get the authenticated user |
+
+### Polls
+
+| Method | Path                              | Auth     | Description                                    |
+|--------|-----------------------------------|----------|------------------------------------------------|
+| GET    | `/api/polls`                      | required | List polls created by the authenticated user   |
+| POST   | `/api/polls`                      | required | Create a poll with questions                   |
+| GET    | `/api/polls/invited`              | required | List polls the user is invited to (unanswered) |
+| GET    | `/api/polls/{id}`                 | required | Get a single poll by ID                        |
+| PUT    | `/api/polls/{id}`                 | required | Update title / description / dueDate (creator) |
+| POST   | `/api/polls/{id}/invites`         | required | Invite a user to a poll (creator, max 3)       |
+| DELETE | `/api/polls/{id}/invites/{user}`  | required | Remove an invited user (creator)               |
+| POST   | `/api/polls/{id}/finish`          | required | Close a poll (creator)                         |
+
+### Answers
+
+| Method | Path                         | Auth     | Description                                 |
+|--------|------------------------------|----------|---------------------------------------------|
+| POST   | `/api/polls/{id}/answers`    | required | Submit answers for a poll (invited users)   |
+| GET    | `/api/polls/{id}/answers`    | required | Get all answers per question (creator only) |
+| GET    | `/api/polls/{id}/my-answers` | required | Get the current user's submitted answers    |
+| GET    | `/api/polls/{id}/aggregates` | required | Get aggregated results (creator only)       |
 
 Interactive docs (Swagger UI) are available at `http://localhost:8080/swagger-ui.html` when the backend is running.
 
@@ -81,21 +107,40 @@ Interactive docs (Swagger UI) are available at `http://localhost:8080/swagger-ui
   "description": "Pick your favourite options",
   "dueDate": "2026-07-01T00:00:00",
   "questions": [
-    { "questionText": "Do you like pizza?", "answerType": "BOOLEAN" },
-    { "questionText": "How many people in your team?", "answerType": "NUMERIC" },
-    { "questionText": "Any dietary restrictions?", "answerType": "TEXT" }
+    { "questionText": "Do you like pizza?",           "answerType": "BOOLEAN" },
+    { "questionText": "How many people in your team?","answerType": "NUMERIC" },
+    { "questionText": "Any dietary restrictions?",    "answerType": "TEXT"    }
+  ]
+}
+```
+
+### Submit answers — request body
+
+```json
+{
+  "answers": [
+    { "questionId": 1, "value": "true" },
+    { "questionId": 2, "value": "5"    },
+    { "questionId": 3, "value": "none" }
   ]
 }
 ```
 
 ## Frontend pages
 
-| Path          | Access    | Description                          |
-|---------------|-----------|--------------------------------------|
-| `/`           | protected | Dashboard — welcome message, links   |
-| `/login`      | public    | HTTP Basic credentials form          |
-| `/register`   | public    | Registration form                    |
-| `/polls/new`  | protected | Poll creation form with questions    |
+| Path          | Access    | Description                                              |
+|---------------|-----------|----------------------------------------------------------|
+| `/`           | protected | Dashboard — My Polls + Polls I'm Invited To              |
+| `/login`      | public    | HTTP Basic credentials form                              |
+| `/register`   | public    | Registration form                                        |
+| `/polls/new`  | protected | Poll creation form with questions                        |
+| `/polls/:id`  | protected | Poll detail — invite, edit, finish, submit/view answers  |
+
+The poll detail page shows different content depending on the role:
+
+- **Creator** — edit poll, manage invites, finish poll, view all answers and aggregated results
+- **Invited user (not answered)** — answer form with inputs per question type
+- **Invited user (answered)** — read-only view of own submitted answers
 
 Credentials are stored in `sessionStorage`; clearing them (logout) immediately invalidates the session client-side.
 
@@ -107,11 +152,11 @@ Credentials are stored in `sessionStorage`; clearing them (logout) immediately i
 docker-compose up --build
 ```
 
-| Service  | URL                              |
-|----------|----------------------------------|
-| Frontend | http://localhost                 |
-| Backend  | http://localhost:8080            |
-| DB       | localhost:3308 (MariaDB)         |
+| Service  | URL                                   |
+|----------|---------------------------------------|
+| Frontend | http://localhost                      |
+| Backend  | http://localhost:8080                 |
+| DB       | localhost:3308 (MariaDB)              |
 | Swagger  | http://localhost:8080/swagger-ui.html |
 
 The frontend waits for the backend health-check; the backend waits for the database.
@@ -155,17 +200,19 @@ cd myproject-backend
 ./mvnw test
 ```
 
-Tests use an H2 in-memory database. No running MariaDB instance is required.
+Tests use an H2 in-memory database and Mockito. No running MariaDB instance is required.
+
+Test coverage is enforced at **80 % line coverage** via JaCoCo (`mvn verify`).
 
 ---
 
 ## Environment variables
 
-| Variable                | Default               | Description                    |
-|-------------------------|-----------------------|--------------------------------|
-| `DB_HOST`               | `localhost`           | MariaDB host                   |
-| `DB_PORT`               | `3306`                | MariaDB port                   |
-| `SPRING_DATASOURCE_URL` | *(set by compose)*    | Full JDBC URL (overrides above)|
+| Variable                | Default            | Description                     |
+|-------------------------|--------------------|---------------------------------|
+| `DB_HOST`               | `localhost`        | MariaDB host                    |
+| `DB_PORT`               | `3306`             | MariaDB port                    |
+| `SPRING_DATASOURCE_URL` | *(set by compose)* | Full JDBC URL (overrides above) |
 
 ---
 

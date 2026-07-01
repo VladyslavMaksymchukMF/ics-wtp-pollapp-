@@ -54,7 +54,7 @@ public class AnswerController {
     }
 
     @GetMapping("/{id}/aggregates")
-    @Operation(summary = "Get aggregated results for a poll (creator only, finished poll)")
+    @Operation(summary = "Get aggregated results for a poll (creator only)")
     public ResponseEntity<List<AggregateResultResponse>> aggregates(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails principal) {
