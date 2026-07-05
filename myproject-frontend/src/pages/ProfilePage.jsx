@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { isAuthenticated, getCurrentUser } from '../api/auth';
 import { getUserStats, getPolls, getMyAnsweredPolls } from '../api/polls';
 
 export default function ProfilePage() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [createdPolls, setCreatedPolls] = useState(null);
   const [answeredPolls, setAnsweredPolls] = useState(null);
@@ -16,12 +17,15 @@ export default function ProfilePage() {
         setCreatedPolls(created);
         setAnsweredPolls(answered);
       })
-      .catch((err) => setError(err.message));
+      .catch((err) => {
+        if (err.message.includes('Session expired')) navigate('/login');
+        else setError(err.message);
+      });
   }, []);
 
-  if (!isAuthenticated()) return <Navigate to="/login" replace />;
-
   const user = getCurrentUser();
+  // auth_encoded can survive a corrupt/missing auth_user entry, so check both.
+  if (!isAuthenticated() || !user) return <Navigate to="/login" replace />;
   const loading = !stats && !error;
 
   return (

@@ -82,15 +82,16 @@ export default function HomePage() {
   const [publicPage, setPublicPage] = useState(0);
 
   useEffect(() => {
-    Promise.all([getPolls(), getInvitedPolls(), getPublicPolls()])
+    Promise.allSettled([getPolls(), getInvitedPolls(), getPublicPolls()])
       .then(([mine, invited, pub]) => {
-        setMyPolls(mine);
-        setInvitedPolls(invited);
-        setPublicPolls(pub);
-      })
-      .catch((err) => {
-        if (err.message.includes('Session expired')) navigate('/login');
-        else setError(err.message);
+        if (mine.status === 'fulfilled') setMyPolls(mine.value);
+        if (invited.status === 'fulfilled') setInvitedPolls(invited.value);
+        if (pub.status === 'fulfilled') setPublicPolls(pub.value);
+        const failed = [mine, invited, pub].find((r) => r.status === 'rejected');
+        if (failed) {
+          if (failed.reason.message.includes('Session expired')) navigate('/login');
+          else setError(failed.reason.message);
+        }
       })
       .finally(() => setLoading(false));
   }, []);

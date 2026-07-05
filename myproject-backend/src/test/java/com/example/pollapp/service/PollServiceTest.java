@@ -180,6 +180,18 @@ class PollServiceTest {
     }
 
     @Test
+    void getById_answeredButUninvited_returnsPoll() {
+        // A respondent whose invite was later removed must still be able to open the poll
+        // listed under "Polls I've Answered" on the profile page.
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "bob")).thenReturn(true);
+
+        PollResponse response = pollService.getById(1L, "bob");
+
+        assertThat(response.getTitle()).isEqualTo("My Poll");
+    }
+
+    @Test
     void getById_missingPoll_throwsNotFound() {
         when(pollRepository.findById(99L)).thenReturn(Optional.empty());
 
@@ -233,8 +245,7 @@ class PollServiceTest {
 
         when(pollRepository.findAllByInvitedUsers_UsernameOrderByDueDateDesc("bob"))
                 .thenReturn(List.of(answeredPoll, pendingPoll));
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(10L, "bob")).thenReturn(true);
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(20L, "bob")).thenReturn(false);
+        when(answerRepository.findDistinctPollIdsByRespondentUsername("bob")).thenReturn(List.of(10L));
 
         List<PollResponse> list = pollService.listInvited("bob");
 
@@ -248,8 +259,7 @@ class PollServiceTest {
         Poll p2 = makePollWithId("P2", 2L);
         when(pollRepository.findAllByInvitedUsers_UsernameOrderByDueDateDesc("bob"))
                 .thenReturn(List.of(p1, p2));
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "bob")).thenReturn(true);
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(2L, "bob")).thenReturn(true);
+        when(answerRepository.findDistinctPollIdsByRespondentUsername("bob")).thenReturn(List.of(1L, 2L));
 
         assertThat(pollService.listInvited("bob")).isEmpty();
     }
@@ -261,7 +271,7 @@ class PollServiceTest {
         Poll publicPoll = makePollWithId("Open Poll", 10L);
         publicPoll.setPublic(true);
         when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()).thenReturn(List.of(publicPoll));
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(10L, "stranger")).thenReturn(false);
+        when(answerRepository.findDistinctPollIdsByRespondentUsername("stranger")).thenReturn(List.of());
 
         List<PollResponse> list = pollService.listPublic("stranger");
 
@@ -308,8 +318,7 @@ class PollServiceTest {
         pendingPoll.setPublic(true);
         when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc())
                 .thenReturn(List.of(answeredPoll, pendingPoll));
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(10L, "bob")).thenReturn(true);
-        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(20L, "bob")).thenReturn(false);
+        when(answerRepository.findDistinctPollIdsByRespondentUsername("bob")).thenReturn(List.of(10L));
 
         List<PollResponse> list = pollService.listPublic("bob");
 

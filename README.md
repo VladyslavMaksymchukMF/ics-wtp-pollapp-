@@ -258,3 +258,29 @@ If you are switching between two MariaDB versions or had a previous PostgreSQL s
 rm -rf myproject-backend/db/db-data      # full-stack volume
 rm -rf myproject-backend/db/db-data-dev  # dev volume
 ```
+
+---
+
+## AI Usage Disclosure
+
+Approximately **25%** of the work on this project was carried out with the assistance
+of an AI coding assistant (Claude Code). The remaining ~75% — including the overall
+architecture, the domain and business logic, and all design decisions — was done by
+the author.
+
+**Where AI assistance was used (~25%):**
+
+- Generating and refining boilerplate (DTOs, getters/setters, repository method signatures)
+- Writing and expanding the unit / controller test suite (JUnit 5 + Mockito)
+- Drafting and formatting this `README.md` documentation
+- Explaining framework behaviour and suggesting fixes during debugging
+
+**Done independently by the author (~75%):**
+
+- Project idea, requirements and overall architecture (backend / frontend / DB split)
+- Domain model and business rules (access control, invite limits, answer validation)
+- REST API design and the React frontend
+- Integration of all components and final review of AI-generated output
+
+All AI-generated code was read, understood, and verified by the author before being
+included in the project.

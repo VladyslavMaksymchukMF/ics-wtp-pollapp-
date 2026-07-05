@@ -17,7 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,7 +42,11 @@ public class PollService {
         boolean isCreator = poll.getCreator().getUsername().equals(requesterUsername);
         boolean isInvited = poll.getInvitedUsers().stream()
                 .anyMatch(u -> u.getUsername().equals(requesterUsername));
-        if (!isCreator && !isInvited && !poll.isPublic()) {
+        // hasAnswered keeps a poll reachable for users whose invite was removed after they
+        // answered (mirrors AnswerService.getMyAnswers); checked last to avoid the extra
+        // query on the common paths.
+        if (!isCreator && !isInvited && !poll.isPublic()
+                && !answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(id, requesterUsername)) {
             throw new NotFoundException("Poll not found: " + id);
         }
         return toResponse(poll);
@@ -68,24 +74,30 @@ public class PollService {
         // Public polls are visible to every authenticated user. Skip finished ones (nothing to
         // answer), the ones already shown elsewhere on the dashboard (own polls, explicit
         // invites) and the ones already answered.
+        Set<Long> answeredPollIds = answeredPollIds(username);
         return pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()
                 .stream()
                 .filter(poll -> !poll.isFinished())
                 .filter(poll -> !poll.getCreator().getUsername().equals(username))
                 .filter(poll -> poll.getInvitedUsers().stream()
                         .noneMatch(u -> u.getUsername().equals(username)))
-                .filter(poll -> !answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(poll.getId(), username))
+                .filter(poll -> !answeredPollIds.contains(poll.getId()))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public List<PollResponse> listInvited(String username) {
+        Set<Long> answeredPollIds = answeredPollIds(username);
         return pollRepository.findAllByInvitedUsers_UsernameOrderByDueDateDesc(username)
                 .stream()
-                .filter(poll -> !answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(poll.getId(), username))
+                .filter(poll -> !answeredPollIds.contains(poll.getId()))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
+    }
+
+    private Set<Long> answeredPollIds(String username) {
+        return new HashSet<>(answerRepository.findDistinctPollIdsByRespondentUsername(username));
     }
 
     @Transactional
