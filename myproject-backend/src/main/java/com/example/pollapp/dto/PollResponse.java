@@ -1,5 +1,7 @@
 package com.example.pollapp.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -9,18 +11,21 @@ public class PollResponse {
     private final String description;
     private final LocalDateTime dueDate;
     private final boolean finished;
+    private final boolean isPublic;
     private final String creatorUsername;
     private final List<QuestionResponse> questions;
     private final List<String> invitedUsernames;
 
     public PollResponse(Long id, String title, String description,
-                        LocalDateTime dueDate, boolean finished, String creatorUsername,
+                        LocalDateTime dueDate, boolean finished, boolean isPublic,
+                        String creatorUsername,
                         List<QuestionResponse> questions, List<String> invitedUsernames) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.dueDate = dueDate;
         this.finished = finished;
+        this.isPublic = isPublic;
         this.creatorUsername = creatorUsername;
         this.questions = questions;
         this.invitedUsernames = invitedUsernames;
@@ -31,6 +36,8 @@ public class PollResponse {
     public String getDescription() { return description; }
     public LocalDateTime getDueDate() { return dueDate; }
     public boolean isFinished() { return finished; }
+    @JsonProperty("isPublic")
+    public boolean isPublic() { return isPublic; }
     public String getCreatorUsername() { return creatorUsername; }
     public List<QuestionResponse> getQuestions() { return questions; }
     public List<String> getInvitedUsernames() { return invitedUsernames; }

@@ -96,6 +96,61 @@ class AnswerServiceTest {
     }
 
     @Test
+    void submit_strangerOnPublicPoll_savesAnswers() {
+        poll.setPublic(true);
+        User stranger = makeUser("carol");
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "carol")).thenReturn(false);
+        when(userRepository.findByUsername("carol")).thenReturn(Optional.of(stranger));
+
+        answerService.submit(1L, List.of(submitReq(1L, "hello")), "carol");
+
+        verify(answerRepository).saveAll(any());
+    }
+
+    @Test
+    void submit_creatorOnOwnPublicPoll_throwsConflict() {
+        poll.setPublic(true);
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+
+        assertThatThrownBy(() -> answerService.submit(1L, List.of(submitReq(1L, "x")), "alice"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("own poll");
+        verify(answerRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void submit_creatorOnOwnPrivatePoll_throwsConflict() {
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+
+        assertThatThrownBy(() -> answerService.submit(1L, List.of(submitReq(1L, "x")), "alice"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("own poll");
+    }
+
+    @Test
+    void submit_strangerOnPublicFinishedPoll_throwsConflict() {
+        poll.setPublic(true);
+        poll.setFinished(true);
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+
+        assertThatThrownBy(() -> answerService.submit(1L, List.of(submitReq(1L, "x")), "carol"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("finished");
+    }
+
+    @Test
+    void submit_strangerOnPublicPoll_secondSubmission_throwsConflict() {
+        poll.setPublic(true);
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "carol")).thenReturn(true);
+
+        assertThatThrownBy(() -> answerService.submit(1L, List.of(submitReq(1L, "x")), "carol"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("already submitted");
+    }
+
+    @Test
     void submit_pollFinished_throwsConflict() {
         poll.setFinished(true);
         when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
@@ -142,6 +197,7 @@ class AnswerServiceTest {
         poll.setQuestions(new ArrayList<>(List.of(boolQuestion)));
         when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
         when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "bob")).thenReturn(false);
+        when(userRepository.findByUsername("bob")).thenReturn(Optional.of(invitee));
 
         // "yes" is not a valid BOOLEAN value — must be "true" or "false"
         assertThatThrownBy(() -> answerService.submit(1L, List.of(submitReq(2L, "yes")), "bob"))
@@ -154,6 +210,7 @@ class AnswerServiceTest {
         poll.setQuestions(new ArrayList<>(List.of(numericQuestion)));
         when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
         when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "bob")).thenReturn(false);
+        when(userRepository.findByUsername("bob")).thenReturn(Optional.of(invitee));
 
         // "abc" is not a valid NUMERIC value
         assertThatThrownBy(() -> answerService.submit(1L, List.of(submitReq(3L, "abc")), "bob"))
@@ -230,6 +287,32 @@ class AnswerServiceTest {
         List<MyAnswerResponse> result = answerService.getMyAnswers(1L, "bob");
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getMyAnswers_strangerOnPublicPoll_returnsAnswers() {
+        poll.setPublic(true);
+        Answer answer = makeAnswer(textQuestion, makeUser("carol"), "public answer");
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "carol")).thenReturn(true);
+        when(answerRepository.findAllByQuestion_Poll_IdAndRespondent_UsernameOrderByQuestion_IdAsc(1L, "carol"))
+                .thenReturn(List.of(answer));
+
+        List<MyAnswerResponse> result = answerService.getMyAnswers(1L, "carol");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getValue()).isEqualTo("public answer");
+    }
+
+    @Test
+    void getMyAnswers_strangerOnPublicPollNotYetAnswered_returnsEmpty() {
+        poll.setPublic(true);
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(1L, "carol")).thenReturn(false);
+        when(answerRepository.findAllByQuestion_Poll_IdAndRespondent_UsernameOrderByQuestion_IdAsc(1L, "carol"))
+                .thenReturn(List.of());
+
+        assertThat(answerService.getMyAnswers(1L, "carol")).isEmpty();
     }
 
     // ── getAggregateResults ───────────────────────────────────────────────────

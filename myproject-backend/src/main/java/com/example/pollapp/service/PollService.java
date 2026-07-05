@@ -2,6 +2,7 @@ package com.example.pollapp.service;
 
 import com.example.pollapp.dto.CreatePollRequest;
 import com.example.pollapp.dto.PollResponse;
+import com.example.pollapp.dto.PollSummaryResponse;
 import com.example.pollapp.dto.QuestionResponse;
 import com.example.pollapp.dto.UpdatePollRequest;
 import com.example.pollapp.exception.ConflictException;
@@ -39,7 +40,7 @@ public class PollService {
         boolean isCreator = poll.getCreator().getUsername().equals(requesterUsername);
         boolean isInvited = poll.getInvitedUsers().stream()
                 .anyMatch(u -> u.getUsername().equals(requesterUsername));
-        if (!isCreator && !isInvited) {
+        if (!isCreator && !isInvited && !poll.isPublic()) {
             throw new NotFoundException("Poll not found: " + id);
         }
         return toResponse(poll);
@@ -49,6 +50,31 @@ public class PollService {
     public List<PollResponse> listByCreator(String creatorUsername) {
         return pollRepository.findAllByCreator_UsernameOrderByDueDateDesc(creatorUsername)
                 .stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PollSummaryResponse> listAnsweredByUser(String username) {
+        List<Long> pollIds = answerRepository.findDistinctPollIdsByRespondentUsername(username);
+        if (pollIds.isEmpty()) return List.of();
+        return pollRepository.findAllById(pollIds).stream()
+                .map(this::toSummary)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PollResponse> listPublic(String username) {
+        // Public polls are visible to every authenticated user. Skip finished ones (nothing to
+        // answer), the ones already shown elsewhere on the dashboard (own polls, explicit
+        // invites) and the ones already answered.
+        return pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()
+                .stream()
+                .filter(poll -> !poll.isFinished())
+                .filter(poll -> !poll.getCreator().getUsername().equals(username))
+                .filter(poll -> poll.getInvitedUsers().stream()
+                        .noneMatch(u -> u.getUsername().equals(username)))
+                .filter(poll -> !answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(poll.getId(), username))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
@@ -76,6 +102,7 @@ public class PollService {
         poll.setTitle(request.getTitle());
         poll.setDescription(request.getDescription());
         poll.setDueDate(request.getDueDate());
+        poll.setPublic(request.isPublic());
         poll.setCreator(creator);
 
         List<Question> questions = request.getQuestions().stream()
@@ -172,6 +199,16 @@ public class PollService {
         }
     }
 
+    private PollSummaryResponse toSummary(Poll poll) {
+        return new PollSummaryResponse(
+                poll.getId(),
+                poll.getTitle(),
+                poll.getDueDate(),
+                poll.isFinished(),
+                poll.getCreator().getUsername()
+        );
+    }
+
     private PollResponse toResponse(Poll poll) {
         List<QuestionResponse> questions = poll.getQuestions().stream()
                 .map(q -> new QuestionResponse(q.getId(), q.getQuestionText(), q.getAnswerType()))
@@ -186,6 +223,7 @@ public class PollService {
                 poll.getDescription(),
                 poll.getDueDate(),
                 poll.isFinished(),
+                poll.isPublic(),
                 poll.getCreator().getUsername(),
                 questions,
                 invitedUsernames

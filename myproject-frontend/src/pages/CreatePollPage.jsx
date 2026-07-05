@@ -7,7 +7,7 @@ const ANSWER_TYPES = ['TEXT', 'BOOLEAN', 'NUMERIC'];
 
 export default function CreatePollPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ title: '', description: '', dueDate: '' });
+  const [form, setForm] = useState({ title: '', description: '', dueDate: '', isPublic: false });
   const [questions, setQuestions] = useState([{ questionText: '', answerType: 'TEXT' }]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,7 +16,10 @@ export default function CreatePollPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e) => {
+    const { name, type, value, checked } = e.target;
+    setForm({ ...form, [name]: type === 'checkbox' ? checked : value });
+  };
 
   const addQuestion = () =>
     setQuestions([...questions, { questionText: '', answerType: 'TEXT' }]);
@@ -32,7 +35,7 @@ export default function CreatePollPage() {
     setError('');
     setLoading(true);
     try {
-      await createPoll({ ...form, questions });
+      await createPoll({ ...form, questions, isPublic: form.isPublic });
       navigate('/');
     } catch (err) {
       if (err.message.includes('Session expired')) navigate('/login');
@@ -82,6 +85,20 @@ export default function CreatePollPage() {
             onChange={handleChange}
             min={today}
           />
+        </div>
+
+        <div className="mb-3 form-check">
+          <input
+            className="form-check-input"
+            type="checkbox"
+            id="isPublic"
+            name="isPublic"
+            checked={form.isPublic}
+            onChange={handleChange}
+          />
+          <label className="form-check-label" htmlFor="isPublic">
+            Make this poll public
+          </label>
         </div>
 
         <div className="mb-3">

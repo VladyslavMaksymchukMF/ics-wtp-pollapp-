@@ -15,4 +15,10 @@ public interface AnswerRepository extends JpaRepository<Answer, Long> {
     List<Answer> findAllByQuestion_Poll_IdAndRespondent_UsernameOrderByQuestion_IdAsc(Long pollId, String username);
 
     boolean existsByQuestion_Poll_IdAndRespondent_Username(Long pollId, String username);
+
+    @Query("SELECT COUNT(DISTINCT a.question.poll.id) FROM Answer a WHERE a.respondent.username = :username")
+    long countDistinctPollsByRespondentUsername(@Param("username") String username);
+
+    @Query("SELECT DISTINCT a.question.poll.id FROM Answer a WHERE a.respondent.username = :username")
+    List<Long> findDistinctPollIdsByRespondentUsername(@Param("username") String username);
 }

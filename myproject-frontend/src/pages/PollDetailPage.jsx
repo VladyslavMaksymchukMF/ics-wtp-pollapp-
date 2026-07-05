@@ -189,6 +189,8 @@ export default function PollDetailPage() {
   }
 
   const isCreator = poll.creatorUsername === currentUser.username;
+  const isInvited = poll.invitedUsernames.includes(currentUser.username);
+  const canParticipate = poll.isPublic || isInvited;
   const hasAnswered = myAnswers !== null && myAnswers.length > 0;
 
   return (
@@ -200,9 +202,12 @@ export default function PollDetailPage() {
       {/* Header */}
       <div className="d-flex justify-content-between align-items-start">
         <h2 className="mt-0">{poll.title}</h2>
-        <span className={`badge ${poll.finished ? 'bg-secondary' : 'bg-success'}`} style={{ fontSize: 14 }}>
-          {poll.finished ? 'Finished' : 'Active'}
-        </span>
+        <div className="d-flex gap-2">
+          {poll.isPublic && <span className="badge bg-info text-dark" style={{ fontSize: 14 }}>Public</span>}
+          <span className={`badge ${poll.finished ? 'bg-secondary' : 'bg-success'}`} style={{ fontSize: 14 }}>
+            {poll.finished ? 'Finished' : 'Active'}
+          </span>
+        </div>
       </div>
 
       {poll.description && <p className="text-muted">{poll.description}</p>}
@@ -212,6 +217,19 @@ export default function PollDetailPage() {
         <dt className="col-sm-3">Due date</dt><dd className="col-sm-9">{poll.dueDate ? poll.dueDate.slice(0, 10) : '—'}</dd>
         <dt className="col-sm-3">Questions</dt><dd className="col-sm-9">{poll.questions.length}</dd>
       </dl>
+
+      {poll.isPublic && (
+        <div className="mb-3 d-flex align-items-center gap-2">
+          <span className="text-muted small">Public link:</span>
+          <code className="small">{window.location.href}</code>
+          <button
+            className="btn btn-outline-secondary btn-sm"
+            onClick={() => navigator.clipboard.writeText(window.location.href)}
+          >
+            Copy
+          </button>
+        </div>
+      )}
 
       <hr />
 
@@ -388,8 +406,8 @@ export default function PollDetailPage() {
         </>
       )}
 
-      {/* INVITED USER VIEW */}
-      {!isCreator && (
+      {/* PARTICIPANT VIEW (invited or public) */}
+      {!isCreator && canParticipate && (
         <>
           {hasAnswered ? (
             <>

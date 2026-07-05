@@ -11,6 +11,7 @@ import com.example.pollapp.exception.NotFoundException;
 import com.example.pollapp.model.AnswerType;
 import com.example.pollapp.service.AnswerService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,8 +21,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
@@ -29,7 +33,6 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -50,12 +53,30 @@ class AnswerControllerTest {
                 .standaloneSetup(answerController)
                 .setValidator(validator)
                 .setControllerAdvice(new GlobalExceptionHandler())
+                // standalone MockMvc does not register Spring Security's resolver for
+                // @AuthenticationPrincipal parameters — without it every request fails with 500
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
     }
 
-    private UsernamePasswordAuthenticationToken auth(String username) {
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    /**
+     * Populates SecurityContextHolder so that AuthenticationPrincipalArgumentResolver can
+     * resolve @AuthenticationPrincipal (spring-security-test's authentication() post-processor
+     * only stores the context in the request, which standalone MockMvc never reads).
+     */
+    private RequestPostProcessor auth(String username) {
         User principal = new User(username, "", List.of(new SimpleGrantedAuthority("ROLE_USER")));
-        return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        UsernamePasswordAuthenticationToken token =
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        return request -> {
+            SecurityContextHolder.getContext().setAuthentication(token);
+            return request;
+        };
     }
 
     // ── POST /api/polls/{id}/answers ──────────────────────────────────────────
@@ -72,7 +93,7 @@ class AnswerControllerTest {
         req.setAnswers(List.of(ans));
 
         mockMvc.perform(post("/api/polls/1/answers")
-                        .with(authentication(auth("bob")))
+                        .with(auth("bob"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated());
@@ -91,7 +112,7 @@ class AnswerControllerTest {
         req.setAnswers(List.of(ans));
 
         mockMvc.perform(post("/api/polls/1/answers")
-                        .with(authentication(auth("stranger")))
+                        .with(auth("stranger"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isNotFound());
@@ -110,7 +131,7 @@ class AnswerControllerTest {
         req.setAnswers(List.of(ans));
 
         mockMvc.perform(post("/api/polls/1/answers")
-                        .with(authentication(auth("bob")))
+                        .with(auth("bob"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isConflict())
@@ -123,7 +144,7 @@ class AnswerControllerTest {
         req.setAnswers(List.of()); // @NotEmpty violation
 
         mockMvc.perform(post("/api/polls/1/answers")
-                        .with(authentication(auth("bob")))
+                        .with(auth("bob"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest());
@@ -142,7 +163,7 @@ class AnswerControllerTest {
         req.setAnswers(List.of(ans));
 
         mockMvc.perform(post("/api/polls/1/answers")
-                        .with(authentication(auth("bob")))
+                        .with(auth("bob"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isConflict());
@@ -157,7 +178,7 @@ class AnswerControllerTest {
                 List.of(new AnswerEntryResponse("bob", "hello")));
         when(answerService.getResults(1L, "alice")).thenReturn(List.of(qr));
 
-        mockMvc.perform(get("/api/polls/1/answers").with(authentication(auth("alice"))))
+        mockMvc.perform(get("/api/polls/1/answers").with(auth("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].questionText").value("Q1"))
                 .andExpect(jsonPath("$[0].answers[0].respondentUsername").value("bob"))
@@ -169,7 +190,7 @@ class AnswerControllerTest {
         when(answerService.getResults(1L, "bob"))
                 .thenThrow(new NotFoundException("Poll not found: 1"));
 
-        mockMvc.perform(get("/api/polls/1/answers").with(authentication(auth("bob"))))
+        mockMvc.perform(get("/api/polls/1/answers").with(auth("bob")))
                 .andExpect(status().isNotFound());
     }
 
@@ -179,7 +200,7 @@ class AnswerControllerTest {
                 1L, "Q1", AnswerType.TEXT, List.of());
         when(answerService.getResults(1L, "alice")).thenReturn(List.of(qr));
 
-        mockMvc.perform(get("/api/polls/1/answers").with(authentication(auth("alice"))))
+        mockMvc.perform(get("/api/polls/1/answers").with(auth("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].answers").isEmpty());
     }
@@ -191,7 +212,7 @@ class AnswerControllerTest {
         when(answerService.getMyAnswers(1L, "bob"))
                 .thenReturn(List.of(new MyAnswerResponse(1L, "hello")));
 
-        mockMvc.perform(get("/api/polls/1/my-answers").with(authentication(auth("bob"))))
+        mockMvc.perform(get("/api/polls/1/my-answers").with(auth("bob")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].questionId").value(1))
                 .andExpect(jsonPath("$[0].value").value("hello"));
@@ -202,7 +223,7 @@ class AnswerControllerTest {
         when(answerService.getMyAnswers(1L, "stranger"))
                 .thenThrow(new NotFoundException("Poll not found: 1"));
 
-        mockMvc.perform(get("/api/polls/1/my-answers").with(authentication(auth("stranger"))))
+        mockMvc.perform(get("/api/polls/1/my-answers").with(auth("stranger")))
                 .andExpect(status().isNotFound());
     }
 
@@ -214,7 +235,7 @@ class AnswerControllerTest {
                 1L, "Bool Q", AnswerType.BOOLEAN, 2L, 1L, null);
         when(answerService.getAggregateResults(1L, "alice")).thenReturn(List.of(agg));
 
-        mockMvc.perform(get("/api/polls/1/aggregates").with(authentication(auth("alice"))))
+        mockMvc.perform(get("/api/polls/1/aggregates").with(auth("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].answerType").value("BOOLEAN"))
                 .andExpect(jsonPath("$[0].countYes").value(2))
@@ -226,7 +247,7 @@ class AnswerControllerTest {
         when(answerService.getAggregateResults(1L, "bob"))
                 .thenThrow(new NotFoundException("Poll not found: 1"));
 
-        mockMvc.perform(get("/api/polls/1/aggregates").with(authentication(auth("bob"))))
+        mockMvc.perform(get("/api/polls/1/aggregates").with(auth("bob")))
                 .andExpect(status().isNotFound());
     }
 }

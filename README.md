@@ -72,6 +72,7 @@ Authentication uses **HTTP Basic** on every protected request.
 | GET    | `/api/polls`                      | required | List polls created by the authenticated user   |
 | POST   | `/api/polls`                      | required | Create a poll with questions                   |
 | GET    | `/api/polls/invited`              | required | List polls the user is invited to (unanswered) |
+| GET    | `/api/polls/public`               | required | List active public polls open to the user      |
 | GET    | `/api/polls/{id}`                 | required | Get a single poll by ID                        |
 | PUT    | `/api/polls/{id}`                 | required | Update title / description / dueDate (creator) |
 | POST   | `/api/polls/{id}/invites`         | required | Invite a user to a poll (creator, max 3)       |
@@ -86,6 +87,8 @@ Authentication uses **HTTP Basic** on every protected request.
 | GET    | `/api/polls/{id}/answers`    | required | Get all answers per question (creator only) |
 | GET    | `/api/polls/{id}/my-answers` | required | Get the current user's submitted answers    |
 | GET    | `/api/polls/{id}/aggregates` | required | Get aggregated results (creator only)       |
+
+| GET    | `/api/users/me/stats`        | required | Get statistics for the current user         |
 
 Interactive docs (Swagger UI) are available at `http://localhost:8080/swagger-ui.html` when the backend is running.
 
@@ -130,11 +133,12 @@ Interactive docs (Swagger UI) are available at `http://localhost:8080/swagger-ui
 
 | Path          | Access    | Description                                              |
 |---------------|-----------|----------------------------------------------------------|
-| `/`           | protected | Dashboard — My Polls + Polls I'm Invited To              |
+| `/`           | protected | Dashboard — My Polls, Polls I'm Invited To, Public Polls |
 | `/login`      | public    | HTTP Basic credentials form                              |
 | `/register`   | public    | Registration form                                        |
 | `/polls/new`  | protected | Poll creation form with questions                        |
 | `/polls/:id`  | protected | Poll detail — invite, edit, finish, submit/view answers  |
+| `/profile`    | protected | User profile — username, email, statistics               |
 
 The poll detail page shows different content depending on the role:
 
@@ -143,6 +147,33 @@ The poll detail page shows different content depending on the role:
 - **Invited user (answered)** — read-only view of own submitted answers
 
 Credentials are stored in `sessionStorage`; clearing them (logout) immediately invalidates the session client-side.
+
+## Extra features
+
+### 1. Client-side pagination
+
+Poll lists on the home page are paginated at **5 items per page**. Both "My Polls" and "Polls I'm Invited To" sections have independent Previous / Next controls. No backend changes required — the full list is fetched once and sliced in the browser.
+
+### 2. User Profile with statistics
+
+A new `/profile` page (linked from the navigation bar) shows:
+- The authenticated user's username and email
+- **Polls created** — count of polls where the user is the creator
+- **Polls answered** — count of distinct polls where the user has submitted at least one answer
+
+Backend endpoint: `GET /api/users/me/stats` → `{ createdCount, participatedCount }`.
+The answered count is computed with a `COUNT(DISTINCT poll_id)` JPQL query over the `Answer` table.
+
+### 3. Public polls
+
+When creating a poll, a **"Make this poll public"** checkbox is available. Public polls:
+- Appear in a **"Public Polls"** section on every authenticated user's dashboard — no link or invite needed (`GET /api/polls/public`; finished polls and the user's own, invited, and already-answered polls are filtered out)
+- Are also accessible by direct link (`/polls/:id`) to **any authenticated user**
+- Show a **"Public"** badge and a **copy-link** button on the detail page
+- Allow any authenticated user **except the creator** to **submit answers once** (the existing unique constraint on `(question_id, respondent_id)` prevents double submission automatically)
+- The invite limit (max 3) still applies to explicit invites; public participants are unlimited
+
+Access logic: `canParticipate = (isPublic OR isInvited) AND NOT isCreator`
 
 ## Getting started
 

@@ -44,9 +44,15 @@ public class AnswerService {
         Poll poll = pollRepository.findById(pollId)
                 .orElseThrow(() -> new NotFoundException("Poll not found: " + pollId));
 
+        // Mirrors the self-invite ban: without this a creator could answer their own public poll
+        if (poll.getCreator().getUsername().equals(username)) {
+            throw new ConflictException("Creator cannot answer their own poll");
+        }
+
         boolean isInvited = poll.getInvitedUsers().stream()
                 .anyMatch(u -> u.getUsername().equals(username));
-        if (!isInvited) throw new NotFoundException("Poll not found: " + pollId);
+        boolean canParticipate = isInvited || poll.isPublic();
+        if (!canParticipate) throw new NotFoundException("Poll not found: " + pollId);
 
         if (poll.isFinished()) throw new ConflictException("Poll is already finished");
 
@@ -176,7 +182,7 @@ public class AnswerService {
                 .anyMatch(u -> u.getUsername().equals(username));
         boolean hasAnswered = answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(pollId, username);
 
-        if (!isInvited && !hasAnswered) throw new NotFoundException("Poll not found: " + pollId);
+        if (!isInvited && !poll.isPublic() && !hasAnswered) throw new NotFoundException("Poll not found: " + pollId);
 
         return answerRepository.findAllByQuestion_Poll_IdAndRespondent_UsernameOrderByQuestion_IdAsc(pollId, username)
                 .stream()

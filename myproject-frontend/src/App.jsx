@@ -5,6 +5,7 @@ import RegisterPage from './pages/RegisterPage';
 import HomePage from './pages/HomePage';
 import CreatePollPage from './pages/CreatePollPage';
 import PollDetailPage from './pages/PollDetailPage';
+import ProfilePage from './pages/ProfilePage';
 import Navbar from './components/Navbar';
 import { isAuthenticated, fetchMe } from './api/auth';
 
@@ -26,6 +27,7 @@ function AppRoutes() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/polls/new" element={<CreatePollPage />} />
           <Route path="/polls/:id" element={<PollDetailPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

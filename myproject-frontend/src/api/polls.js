@@ -36,12 +36,17 @@ export async function getInvitedPolls() {
   return (await handleResponse(res)).json();
 }
 
+export async function getPublicPolls() {
+  const res = await apiFetch('/api/polls/public');
+  return (await handleResponse(res)).json();
+}
+
 export async function getPoll(id) {
   const res = await apiFetch(`/api/polls/${id}`);
   return (await handleResponse(res)).json();
 }
 
-export async function createPoll({ title, description, dueDate, questions }) {
+export async function createPoll({ title, description, dueDate, questions, isPublic }) {
   const res = await apiFetch('/api/polls', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -52,9 +57,20 @@ export async function createPoll({ title, description, dueDate, questions }) {
       // Assumes server and browser share the same timezone (true for same-host / Docker deployments).
       dueDate: dueDate ? `${dueDate}T23:59:59` : null,
       questions,
+      public: isPublic ?? false,
     }),
   });
   if (res.status === 409) throw new Error('Poll with this title already exists');
+  return (await handleResponse(res)).json();
+}
+
+export async function getUserStats() {
+  const res = await apiFetch('/api/users/me/stats');
+  return (await handleResponse(res)).json();
+}
+
+export async function getMyAnsweredPolls() {
+  const res = await apiFetch('/api/users/me/polls/answered');
   return (await handleResponse(res)).json();
 }
 

@@ -24,13 +24,17 @@ public class CreatePollRequest {
     @Valid
     private List<CreateQuestionRequest> questions;
 
+    private boolean isPublic = false;
+
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public LocalDateTime getDueDate() { return dueDate; }
     public List<CreateQuestionRequest> getQuestions() { return questions; }
+    public boolean isPublic() { return isPublic; }
 
     public void setTitle(String title) { this.title = title; }
     public void setDescription(String description) { this.description = description; }
     public void setDueDate(LocalDateTime dueDate) { this.dueDate = dueDate; }
     public void setQuestions(List<CreateQuestionRequest> questions) { this.questions = questions; }
+    public void setPublic(boolean isPublic) { this.isPublic = isPublic; }
 }

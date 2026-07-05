@@ -39,6 +39,12 @@ public class PollController {
         return ResponseEntity.ok(pollService.listInvited(principal.getUsername()));
     }
 
+    @GetMapping("/public")
+    @Operation(summary = "List public polls open to the authenticated user")
+    public ResponseEntity<List<PollResponse>> publicPolls(@AuthenticationPrincipal UserDetails principal) {
+        return ResponseEntity.ok(pollService.listPublic(principal.getUsername()));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get a single poll by ID")
     public ResponseEntity<PollResponse> getById(

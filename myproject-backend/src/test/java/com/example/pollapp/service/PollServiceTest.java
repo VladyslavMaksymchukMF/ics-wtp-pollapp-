@@ -3,6 +3,7 @@ package com.example.pollapp.service;
 import com.example.pollapp.dto.CreatePollRequest;
 import com.example.pollapp.dto.CreateQuestionRequest;
 import com.example.pollapp.dto.PollResponse;
+import com.example.pollapp.dto.PollSummaryResponse;
 import com.example.pollapp.dto.UpdatePollRequest;
 import com.example.pollapp.exception.ConflictException;
 import com.example.pollapp.exception.NotFoundException;
@@ -104,6 +105,29 @@ class PollServiceTest {
     }
 
     @Test
+    void create_publicFlagSet_returnsPublicPoll() {
+        validRequest.setPublic(true);
+        when(pollRepository.existsByTitle("My Poll")).thenReturn(false);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(creator));
+        when(pollRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        PollResponse response = pollService.create(validRequest, "alice");
+
+        assertThat(response.isPublic()).isTrue();
+    }
+
+    @Test
+    void create_defaultRequest_isPrivate() {
+        when(pollRepository.existsByTitle("My Poll")).thenReturn(false);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(creator));
+        when(pollRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        PollResponse response = pollService.create(validRequest, "alice");
+
+        assertThat(response.isPublic()).isFalse();
+    }
+
+    @Test
     void create_withoutDueDate_savesSuccessfully() {
         validRequest.setDueDate(null);
         when(pollRepository.existsByTitle("My Poll")).thenReturn(false);
@@ -142,6 +166,17 @@ class PollServiceTest {
 
         assertThatThrownBy(() -> pollService.getById(1L, "stranger"))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void getById_strangerOnPublicPoll_returnsPoll() {
+        poll.setPublic(true);
+        when(pollRepository.findById(1L)).thenReturn(Optional.of(poll));
+
+        PollResponse response = pollService.getById(1L, "stranger");
+
+        assertThat(response.getTitle()).isEqualTo("My Poll");
+        assertThat(response.isPublic()).isTrue();
     }
 
     @Test
@@ -217,6 +252,103 @@ class PollServiceTest {
         when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(2L, "bob")).thenReturn(true);
 
         assertThat(pollService.listInvited("bob")).isEmpty();
+    }
+
+    // ── listPublic ────────────────────────────────────────────────────────────
+
+    @Test
+    void listPublic_visibleToAnyUser() {
+        Poll publicPoll = makePollWithId("Open Poll", 10L);
+        publicPoll.setPublic(true);
+        when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()).thenReturn(List.of(publicPoll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(10L, "stranger")).thenReturn(false);
+
+        List<PollResponse> list = pollService.listPublic("stranger");
+
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).getTitle()).isEqualTo("Open Poll");
+        assertThat(list.get(0).isPublic()).isTrue();
+    }
+
+    @Test
+    void listPublic_excludesOwnPolls() {
+        Poll ownPublicPoll = makePollWithId("Mine", 10L);
+        ownPublicPoll.setPublic(true);
+        when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()).thenReturn(List.of(ownPublicPoll));
+
+        assertThat(pollService.listPublic("alice")).isEmpty();
+    }
+
+    @Test
+    void listPublic_excludesInvitedPolls() {
+        // Polls the user is explicitly invited to already appear in the invited section
+        Poll invitedPublicPoll = makePollWithId("Invited", 10L);
+        invitedPublicPoll.setPublic(true);
+        invitedPublicPoll.getInvitedUsers().add(invitee);
+        when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()).thenReturn(List.of(invitedPublicPoll));
+
+        assertThat(pollService.listPublic("bob")).isEmpty();
+    }
+
+    @Test
+    void listPublic_excludesFinished() {
+        Poll finishedPoll = makePollWithId("Finished", 10L);
+        finishedPoll.setPublic(true);
+        finishedPoll.setFinished(true);
+        when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()).thenReturn(List.of(finishedPoll));
+
+        assertThat(pollService.listPublic("bob")).isEmpty();
+    }
+
+    @Test
+    void listPublic_excludesAlreadyAnswered() {
+        Poll answeredPoll = makePollWithId("Answered", 10L);
+        answeredPoll.setPublic(true);
+        Poll pendingPoll = makePollWithId("Pending", 20L);
+        pendingPoll.setPublic(true);
+        when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc())
+                .thenReturn(List.of(answeredPoll, pendingPoll));
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(10L, "bob")).thenReturn(true);
+        when(answerRepository.existsByQuestion_Poll_IdAndRespondent_Username(20L, "bob")).thenReturn(false);
+
+        List<PollResponse> list = pollService.listPublic("bob");
+
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).getTitle()).isEqualTo("Pending");
+    }
+
+    @Test
+    void listPublic_noPublicPolls_returnsEmpty() {
+        when(pollRepository.findAllByIsPublicTrueOrderByDueDateDesc()).thenReturn(List.of());
+
+        assertThat(pollService.listPublic("bob")).isEmpty();
+    }
+
+    // ── listAnsweredByUser ────────────────────────────────────────────────────
+
+    @Test
+    void listAnsweredByUser_returnsSummaries() {
+        Poll answered = makePollWithId("Answered Poll", 10L);
+        answered.setFinished(true);
+        when(answerRepository.findDistinctPollIdsByRespondentUsername("bob"))
+                .thenReturn(List.of(10L));
+        when(pollRepository.findAllById(List.of(10L))).thenReturn(List.of(answered));
+
+        List<PollSummaryResponse> list = pollService.listAnsweredByUser("bob");
+
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).getTitle()).isEqualTo("Answered Poll");
+        assertThat(list.get(0).isFinished()).isTrue();
+        assertThat(list.get(0).getCreatorUsername()).isEqualTo("alice");
+    }
+
+    @Test
+    void listAnsweredByUser_noAnswers_returnsEmptyWithoutPollFetch() {
+        when(answerRepository.findDistinctPollIdsByRespondentUsername("bob"))
+                .thenReturn(List.of());
+
+        assertThat(pollService.listAnsweredByUser("bob")).isEmpty();
+        verify(pollRepository, never()).findAllById(any());
     }
 
     // ── invite ───────────────────────────────────────────────────────────────

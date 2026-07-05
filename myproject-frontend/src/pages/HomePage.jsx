@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { isAuthenticated } from '../api/auth';
-import { getPolls, getInvitedPolls } from '../api/polls';
+import { getPolls, getInvitedPolls, getPublicPolls } from '../api/polls';
+
+const PAGE_SIZE = 5;
 
 function PollCard({ poll, variant }) {
   return (
@@ -14,9 +16,12 @@ function PollCard({ poll, variant }) {
                 {poll.title}
               </Link>
             </h6>
-            <span className={`badge ms-2 flex-shrink-0 ${poll.finished ? 'bg-secondary' : 'bg-success'}`}>
-              {poll.finished ? 'Finished' : 'Active'}
-            </span>
+            <div className="d-flex gap-1 flex-shrink-0 ms-2">
+              {poll.isPublic && <span className="badge bg-info text-dark">Public</span>}
+              <span className={`badge ${poll.finished ? 'bg-secondary' : 'bg-success'}`}>
+                {poll.finished ? 'Finished' : 'Active'}
+              </span>
+            </div>
           </div>
           {poll.description && (
             <p className="card-text text-muted small mb-2">{poll.description}</p>
@@ -27,6 +32,32 @@ function PollCard({ poll, variant }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Pagination({ page, total, onPageChange }) {
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (totalPages <= 1) return null;
+  return (
+    <div className="d-flex align-items-center gap-2 mt-3">
+      <button
+        className="btn btn-outline-secondary btn-sm"
+        onClick={() => onPageChange(page - 1)}
+        disabled={page === 0}
+      >
+        Previous
+      </button>
+      <span className="text-muted small">
+        {page + 1} / {totalPages}
+      </span>
+      <button
+        className="btn btn-outline-secondary btn-sm"
+        onClick={() => onPageChange(page + 1)}
+        disabled={(page + 1) * PAGE_SIZE >= total}
+      >
+        Next
+      </button>
     </div>
   );
 }
@@ -43,14 +74,19 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [myPolls, setMyPolls] = useState([]);
   const [invitedPolls, setInvitedPolls] = useState([]);
+  const [publicPolls, setPublicPolls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [myPage, setMyPage] = useState(0);
+  const [invitedPage, setInvitedPage] = useState(0);
+  const [publicPage, setPublicPage] = useState(0);
 
   useEffect(() => {
-    Promise.all([getPolls(), getInvitedPolls()])
-      .then(([mine, invited]) => {
+    Promise.all([getPolls(), getInvitedPolls(), getPublicPolls()])
+      .then(([mine, invited, pub]) => {
         setMyPolls(mine);
         setInvitedPolls(invited);
+        setPublicPolls(pub);
       })
       .catch((err) => {
         if (err.message.includes('Session expired')) navigate('/login');
@@ -60,6 +96,10 @@ export default function HomePage() {
   }, []);
 
   if (!isAuthenticated()) return <Navigate to="/login" replace />;
+
+  const myPageItems = myPolls.slice(myPage * PAGE_SIZE, (myPage + 1) * PAGE_SIZE);
+  const invitedPageItems = invitedPolls.slice(invitedPage * PAGE_SIZE, (invitedPage + 1) * PAGE_SIZE);
+  const publicPageItems = publicPolls.slice(publicPage * PAGE_SIZE, (publicPage + 1) * PAGE_SIZE);
 
   return (
     <div className="container py-4">
@@ -81,20 +121,40 @@ export default function HomePage() {
             {myPolls.length === 0 ? (
               <EmptySection message="You have no polls yet." link="/polls/new" linkText="Create one!" />
             ) : (
-              <div className="row g-3">
-                {myPolls.map((poll) => <PollCard key={poll.id} poll={poll} variant="primary" />)}
-              </div>
+              <>
+                <div className="row g-3">
+                  {myPageItems.map((poll) => <PollCard key={poll.id} poll={poll} variant="primary" />)}
+                </div>
+                <Pagination page={myPage} total={myPolls.length} onPageChange={setMyPage} />
+              </>
             )}
           </section>
 
-          <section>
+          <section className="mb-5">
             <h3 className="mb-3">Polls I&apos;m Invited To</h3>
             {invitedPolls.length === 0 ? (
               <EmptySection message="You haven't been invited to any polls yet." />
             ) : (
-              <div className="row g-3">
-                {invitedPolls.map((poll) => <PollCard key={poll.id} poll={poll} variant="info" />)}
-              </div>
+              <>
+                <div className="row g-3">
+                  {invitedPageItems.map((poll) => <PollCard key={poll.id} poll={poll} variant="info" />)}
+                </div>
+                <Pagination page={invitedPage} total={invitedPolls.length} onPageChange={setInvitedPage} />
+              </>
+            )}
+          </section>
+
+          <section>
+            <h3 className="mb-3">Public Polls</h3>
+            {publicPolls.length === 0 ? (
+              <EmptySection message="No public polls available right now." />
+            ) : (
+              <>
+                <div className="row g-3">
+                  {publicPageItems.map((poll) => <PollCard key={poll.id} poll={poll} variant="success" />)}
+                </div>
+                <Pagination page={publicPage} total={publicPolls.length} onPageChange={setPublicPage} />
+              </>
             )}
           </section>
         </>

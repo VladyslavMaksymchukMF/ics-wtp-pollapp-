@@ -27,6 +27,9 @@ public class Poll {
     @Column(nullable = false)
     private boolean finished = false;
 
+    @Column(nullable = false)
+    private boolean isPublic = false;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "creator_id", nullable = false)
     private User creator;
@@ -49,6 +52,7 @@ public class Poll {
     public String getDescription() { return description; }
     public LocalDateTime getDueDate() { return dueDate; }
     public boolean isFinished() { return finished; }
+    public boolean isPublic() { return isPublic; }
     public User getCreator() { return creator; }
     public List<Question> getQuestions() { return questions; }
     public Set<User> getInvitedUsers() { return invitedUsers; }
@@ -57,6 +61,7 @@ public class Poll {
     public void setDescription(String description) { this.description = description; }
     public void setDueDate(LocalDateTime dueDate) { this.dueDate = dueDate; }
     public void setFinished(boolean finished) { this.finished = finished; }
+    public void setPublic(boolean isPublic) { this.isPublic = isPublic; }
     public void setCreator(User creator) { this.creator = creator; }
     public void setQuestions(List<Question> questions) { this.questions = questions; }
     public void setInvitedUsers(Set<User> invitedUsers) { this.invitedUsers = invitedUsers; }

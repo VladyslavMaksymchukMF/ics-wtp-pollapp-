@@ -43,6 +43,11 @@ export default function Navbar() {
               </Link>
             </li>
             <li className="nav-item">
+              <Link className="nav-link" to="/profile" onClick={() => setOpen(false)}>
+                Profile
+              </Link>
+            </li>
+            <li className="nav-item">
               <button
                 className="btn btn-outline-light btn-sm mt-1 mt-md-0"
                 onClick={handleLogout}
