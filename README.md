@@ -1,286 +1,179 @@
 # ics-wtp-pollapp
 
-A polling web application built with Spring Boot (backend) and React + Vite (frontend), containerised with Docker.
+Вебзастосунок для створення та проходження опитувань, побудований на **Spring Boot** і
+контейнеризований через Docker. Це **серверний застосунок на Thymeleaf** із сесійним входом
+через форму, повним CRUD для трьох сутностей (**Опитування**, **Питання**, **Профіль
+користувача**), публічними та приватними опитуваннями, запрошеннями, голосуванням і
+результатами. Інтерфейс **двомовний: англійська + українська** (перемикач у шапці).
 
-## Stack
+## Стек
 
-| Layer    | Technology                                          |
-|----------|-----------------------------------------------------|
-| Backend  | Java 25, Spring Boot 4, Spring Security, Spring JPA |
-| Frontend | React 18, Vite 5, React Router, Bootstrap 5         |
-| Database | MariaDB 11                                          |
-| API docs | SpringDoc OpenAPI (Swagger UI)                      |
-| Runtime  | Docker / Docker Compose                             |
+| Шар       | Технологія                                                        |
+|-----------|-------------------------------------------------------------------|
+| Бекенд    | Java 25, Spring Boot 4, Spring Security, Spring Data JPA           |
+| Інтерфейс | Thymeleaf + діалект Spring Security (серверний рендеринг сторінок) |
+| i18n      | Spring MessageSource — англійська (за замовч.) + українська        |
+| База даних| MariaDB 11 (H2 in-memory лише для тестів)                          |
+| Схема     | Міграції Flyway (`ddl-auto=none`; Hibernate схему не змінює)       |
+| Розгортання| Docker / Docker Compose                                          |
 
-## Project structure
+## Структура репозиторію
 
 ```
 ics-wtp-pollapp/
-├── docker-compose.yml               # Full-stack compose (frontend + backend + db)
+├── docker-compose.yml               # бекенд + БД
 ├── myproject-backend/
-│   ├── db/
-│   │   └── docker-compose.yml       # Dev-only DB (exposes port 3307)
-│   ├── src/
-│   │   ├── main/java/com/example/pollapp/
-│   │   │   ├── config/              # Security & CORS config, SchemaCleanup
-│   │   │   ├── controller/          # AuthController, PollController, AnswerController
-│   │   │   ├── dto/                 # Request / response DTOs
-│   │   │   ├── exception/           # ConflictException, NotFoundException
-│   │   │   ├── model/               # User, Poll, Question, Answer, AnswerType
-│   │   │   ├── repository/          # UserRepository, PollRepository, AnswerRepository
-│   │   │   └── service/             # UserService, PollService, AnswerService
-│   │   └── test/                    # JUnit 5 + Mockito unit tests (H2 in-memory)
-│   └── pom.xml
-└── myproject-frontend/
-    ├── src/
-    │   ├── api/                     # auth.js, polls.js (fetch wrappers)
-    │   ├── components/              # Navbar
-    │   └── pages/                   # LoginPage, RegisterPage, HomePage,
-    │                                #   CreatePollPage, PollDetailPage
-    ├── nginx.conf
-    └── package.json
+│   ├── Dockerfile                   # багатоетапна збірка (maven -> JRE)
+│   ├── db/docker-compose.yml        # окрема dev-БД (порт 3307)
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/com/example/pollapp/
+│       │   ├── config/              # безпека (web-ланцюг), планувальник, i18n
+│       │   ├── web/                 # Thymeleaf @Controller + form-об'єкти
+│       │   ├── dto/                 # DTO запитів/відповідей/в'юшок
+│       │   ├── exception/           # ConflictException, NotFoundException
+│       │   ├── model/               # User, Poll, Question, Answer, Option, AnswerType
+│       │   ├── repository/          # Spring Data репозиторії
+│       │   └── service/             # PollService, AnswerService, UserService
+│       └── main/resources/
+│           ├── db/migration/        # SQL-міграції Flyway (V1__baseline, V2__…)
+│           ├── templates/           # Thymeleaf-в'юшки (polls/, questions/, profile/, …)
+│           ├── static/css/          # стиль інтерфейсу (світла + темна тема)
+│           └── messages[_uk].properties  # мовні бандли
+└── (myproject-frontend видалено — застосунок більше не має окремого SPA)
 ```
 
-## Domain model
+## Доменна модель
 
 ```
-User ──< Poll >── Question ──< Answer >── User (respondent)
-         │
+User ──< Poll >── Question ──< Answer >── User (респондент)
+         │           │
+         │           └── Option (варіанти для питань з вибором)
          └── invited_users (ManyToMany → User)
 ```
 
-- **User** — `username` (3–50 chars), `email`, `password` (BCrypt)
-- **Poll** — `title` (unique, max 200), `description`, `dueDate`, `finished`, linked to a creator
-- **Question** — `questionText`, `answerType` (`TEXT` | `BOOLEAN` | `NUMERIC`), belongs to a Poll
-- **Answer** — `value` (string), linked to a Question and a respondent User
+- **User** — `username` (3–50 символів), `email`, `password` (BCrypt), `role` (за замовч. `USER`)
+- **Poll** — `title` (унікальна на автора, ≤200), `description`, `dueDate`, `finished`, `isPublic`, автор
+- **Question** — `questionText`, `answerType` (`TEXT` | `BOOLEAN` | `NUMERIC` | `SINGLE_CHOICE` | `MULTIPLE_CHOICE`)
+- **Option** — `text`, належить питанню (`@OneToMany`); варіанти для питань з вибором
+- **Answer** — `value` (рядок: обраний id варіанта або список через кому для multiple choice), питання + респондент
 
-## API reference
+Зв'язки: `Poll → Question`, `Question → Answer`, `Question → Option` (`@OneToMany`),
+`Poll ↔ User` (запрошені, `@ManyToMany`) + зворотні `@ManyToOne`.
 
-Authentication uses **HTTP Basic** on every protected request.
+## Серверний інтерфейс (Thymeleaf)
 
-### Auth
+Бекенд віддає самостійний серверний інтерфейс (без JS-збірки) на власному ланцюгу Spring
+Security із **сесійним входом і виходом через форму**. Усі форми містять CSRF-токен
+(Thymeleaf додає його автоматично).
 
-| Method | Path                 | Auth     | Description                |
-|--------|----------------------|----------|----------------------------|
-| POST   | `/api/auth/register` | public   | Register a new user        |
-| GET    | `/api/auth/me`       | required | Get the authenticated user |
+| Шлях                   | Доступ    | Опис                                                               |
+|------------------------|-----------|--------------------------------------------------------------------|
+| `/`                    | —         | Редірект на `/polls`                                               |
+| `/login`               | публічний | Форма входу                                                       |
+| `/register`            | публічний | Самостійна реєстрація (далі авто-логін)                           |
+| `/logout`              | потрібен  | POST — завершує сесію                                             |
+| `/polls`               | потрібен  | Дашборд: мої опитування (пагінація) + секції «Запрошені» і «Публічні» |
+| `/polls/new`           | потрібен  | Форма створення (динамічні рядки питань, додати/прибрати)        |
+| `/polls/{id}`          | потрібен  | Деталі опитування (+ керування питаннями та запрошеннями для автора, Share/QR) |
+| `/polls/{id}/edit`     | потрібен  | Редагування назви/опису/дедлайну/видимості                        |
+| `/polls/{id}/finish`   | потрібен  | POST — закрити опитування вручну                                  |
+| `/polls/{id}/delete`   | потрібен  | POST — видалити опитування                                        |
+| `/polls/{id}/questions/*` | потрібен | Додати/редагувати/видалити питання (автор, опитування без відповідей) |
+| `/polls/{id}/invites/*`| потрібен  | Запросити / прибрати користувача (автор, приватне опитування)     |
+| `/polls/{id}/vote`     | потрібен  | Форма голосування; `POST` подає відповідь                         |
+| `/polls/{id}/results`  | потрібен  | Результати з діаграмами та відсотками (автор / після голосу / після закриття) |
+| `/profile`             | потрібен  | Профіль зі статистикою; редагування; видалення акаунта            |
 
-### Polls
+Серверна **валідація** (`@Valid` + `BindingResult`) показує помилки біля кожного поля;
+конфлікти рівня сервісу (дубль назви/пошти) — як загальну помилку форми. Контролери тонкі —
+бізнес-правила живуть у `PollService` / `AnswerService` / `UserService`.
 
-| Method | Path                              | Auth     | Description                                    |
-|--------|-----------------------------------|----------|------------------------------------------------|
-| GET    | `/api/polls`                      | required | List polls created by the authenticated user   |
-| POST   | `/api/polls`                      | required | Create a poll with questions                   |
-| GET    | `/api/polls/invited`              | required | List polls the user is invited to (unanswered) |
-| GET    | `/api/polls/public`               | required | List active public polls open to the user      |
-| GET    | `/api/polls/{id}`                 | required | Get a single poll by ID                        |
-| PUT    | `/api/polls/{id}`                 | required | Update title / description / dueDate (creator) |
-| POST   | `/api/polls/{id}/invites`         | required | Invite a user to a poll (creator, max 3)       |
-| DELETE | `/api/polls/{id}/invites/{user}`  | required | Remove an invited user (creator)               |
-| POST   | `/api/polls/{id}/finish`          | required | Close a poll (creator)                         |
+## Можливості
 
-### Answers
+### Питання з вибором, голосування та результати
+Питання бувають `SINGLE_CHOICE` або `MULTIPLE_CHOICE` з наперед заданими **варіантами**
+(по одному в рядку). Запрошені або публічні користувачі голосують на серверній сторінці
+(radio для одиночного вибору, checkbox — для множинного; текст/число/так-ні для інших типів).
+Сторінка результатів показує кількість і відсотки по варіантах із **CSS-діаграмами**,
+**🏆 підсвічує лідера**, для BOOLEAN — стовпчики так/ні, для NUMERIC — середнє, для TEXT —
+список відповідей. Видимість результатів: автор будь-коли, респондент після голосу, будь-хто
+після закриття. Виборець бачить **свої відповіді** окремим блоком, а свіжий голос
+вітається коротким 🎉 конфеті.
 
-| Method | Path                         | Auth     | Description                                 |
-|--------|------------------------------|----------|---------------------------------------------|
-| POST   | `/api/polls/{id}/answers`    | required | Submit answers for a poll (invited users)   |
-| GET    | `/api/polls/{id}/answers`    | required | Get all answers per question (creator only) |
-| GET    | `/api/polls/{id}/my-answers` | required | Get the current user's submitted answers    |
-| GET    | `/api/polls/{id}/aggregates` | required | Get aggregated results (creator only)       |
+### Публічні vs приватні опитування + запрошення
+Опитування або **публічне** (голосує будь-який авторизований), або **приватне** (лише
+запрошені). Для автора поки опитування відкрите доступний **менеджер запрошень** (без ліміту).
+Приватні опитування невидимі (404) для тих, хто не автор і не запрошений. Публічні з'являються
+в секції «Публічні» дашборду та доступні за прямим посиланням; **QR-код** на сторінці деталей
+спрощує поширення.
 
-| GET    | `/api/users/me/stats`        | required | Get statistics for the current user         |
+### Автозакриття за дедлайном
+Планувальник (`PollScheduler`, `@Scheduled` раз на хвилину) помічає прострочені відкриті
+опитування як завершені (bulk-UPDATE). Дедлайн зберігається як **UTC-`Instant`** і показується
+в зоні `app.time-zone` — усі порівняння «закрито» йдуть через `Poll.isClosedAt(now)`.
 
-Interactive docs (Swagger UI) are available at `http://localhost:8080/swagger-ui.html` when the backend is running.
+### Пагінація, сортування, без N+1
+Список `/polls` — через `Pageable` (5 на сторінку, сортування за дедлайном); пошук + фільтр
+статусу. Пошук фетчить автора через `@EntityGraph`, а кількості питань/відповідей для цілої
+сторінки — двома агрегатними запитами (без N+1). Секції «Запрошені»/«Публічні» мають
+клієнтське «Показати всі», лічильник запрошень рахується count-запитом.
 
-### Register — request body
+### Інтерфейс
+Темна/світла тема (перемикач у шапці, зберігається в `localStorage`), двомовність EN/UK
+(перемикач `?lang=`, запам'ятовується в сесії), підтвердження для незворотних дій.
 
-```json
-{
-  "username": "alice",
-  "email": "alice@example.com",
-  "password": "secret123"
-}
-```
+## Швидкий старт
 
-### Create poll — request body
-
-```json
-{
-  "title": "Team lunch preferences",
-  "description": "Pick your favourite options",
-  "dueDate": "2026-07-01T00:00:00",
-  "questions": [
-    { "questionText": "Do you like pizza?",           "answerType": "BOOLEAN" },
-    { "questionText": "How many people in your team?","answerType": "NUMERIC" },
-    { "questionText": "Any dietary restrictions?",    "answerType": "TEXT"    }
-  ]
-}
-```
-
-### Submit answers — request body
-
-```json
-{
-  "answers": [
-    { "questionId": 1, "value": "true" },
-    { "questionId": 2, "value": "5"    },
-    { "questionId": 3, "value": "none" }
-  ]
-}
-```
-
-## Frontend pages
-
-| Path          | Access    | Description                                              |
-|---------------|-----------|----------------------------------------------------------|
-| `/`           | protected | Dashboard — My Polls, Polls I'm Invited To, Public Polls |
-| `/login`      | public    | HTTP Basic credentials form                              |
-| `/register`   | public    | Registration form                                        |
-| `/polls/new`  | protected | Poll creation form with questions                        |
-| `/polls/:id`  | protected | Poll detail — invite, edit, finish, submit/view answers  |
-| `/profile`    | protected | User profile — username, email, statistics               |
-
-The poll detail page shows different content depending on the role:
-
-- **Creator** — edit poll, manage invites, finish poll, view all answers and aggregated results
-- **Invited user (not answered)** — answer form with inputs per question type
-- **Invited user (answered)** — read-only view of own submitted answers
-
-Credentials are stored in `sessionStorage`; clearing them (logout) immediately invalidates the session client-side.
-
-## Extra features
-
-### 1. Client-side pagination
-
-Poll lists on the home page are paginated at **5 items per page**. Both "My Polls" and "Polls I'm Invited To" sections have independent Previous / Next controls. No backend changes required — the full list is fetched once and sliced in the browser.
-
-### 2. User Profile with statistics
-
-A new `/profile` page (linked from the navigation bar) shows:
-- The authenticated user's username and email
-- **Polls created** — count of polls where the user is the creator
-- **Polls answered** — count of distinct polls where the user has submitted at least one answer
-
-Backend endpoint: `GET /api/users/me/stats` → `{ createdCount, participatedCount }`.
-The answered count is computed with a `COUNT(DISTINCT poll_id)` JPQL query over the `Answer` table.
-
-### 3. Public polls
-
-When creating a poll, a **"Make this poll public"** checkbox is available. Public polls:
-- Appear in a **"Public Polls"** section on every authenticated user's dashboard — no link or invite needed (`GET /api/polls/public`; finished polls and the user's own, invited, and already-answered polls are filtered out)
-- Are also accessible by direct link (`/polls/:id`) to **any authenticated user**
-- Show a **"Public"** badge and a **copy-link** button on the detail page
-- Allow any authenticated user **except the creator** to **submit answers once** (the existing unique constraint on `(question_id, respondent_id)` prevents double submission automatically)
-- The invite limit (max 3) still applies to explicit invites; public participants are unlimited
-
-Access logic: `canParticipate = (isPublic OR isInvited) AND NOT isCreator`
-
-## Getting started
-
-### Run everything with Docker Compose
-
+### Повний стек через Docker Compose
 ```bash
 docker-compose up --build
 ```
 
-| Service  | URL                                   |
-|----------|---------------------------------------|
-| Frontend | http://localhost                      |
-| Backend  | http://localhost:8080                 |
-| DB       | localhost:3308 (MariaDB)              |
-| Swagger  | http://localhost:8080/swagger-ui.html |
+| Сервіс | Адреса                |
+|--------|-----------------------|
+| Застосунок | http://localhost:8080 |
+| MariaDB    | localhost:3308        |
 
-The frontend waits for the backend health-check; the backend waits for the database.
+Бекенд чекає на health-check БД. Інтерфейс — за `http://localhost:8080/`.
 
----
-
-### Run backend locally (against dev DB)
-
-Start the dev database first (MariaDB exposed on port 3307):
-
+### Локальний запуск (проти dev-БД)
+Спершу dev-база (MariaDB на порту 3307):
 ```bash
 cd myproject-backend/db
 docker-compose up -d
 ```
-
-Then run the Spring Boot app:
-
+Потім застосунок:
 ```bash
 cd myproject-backend
 DB_PORT=3307 ./mvnw spring-boot:run
 ```
+Інтерфейс — `http://localhost:8080/` → `/login` (реєстрація на `/register`).
 
----
-
-### Run frontend locally
-
-```bash
-cd myproject-frontend
-npm install
-npm run dev        # http://localhost:5173
-```
-
-The Vite dev server proxies `/api` to `http://localhost:8080`.
-
----
-
-## Running tests
-
+## Тести
 ```bash
 cd myproject-backend
 ./mvnw test
 ```
+Тести використовують H2 in-memory (JUnit 5, Mockito, MockMvc; серверні тести рендерять
+справжні Thymeleaf-в'юшки). Запущена MariaDB не потрібна. Покриття — **≥ 80 %** рядків
+(JaCoCo, `mvn verify`).
 
-Tests use an H2 in-memory database and Mockito. No running MariaDB instance is required.
+## Змінні середовища
 
-Test coverage is enforced at **80 % line coverage** via JaCoCo (`mvn verify`).
+| Змінна                  | За замовчуванням   | Опис                                |
+|-------------------------|--------------------|-------------------------------------|
+| `DB_HOST`               | `localhost`        | Хост MariaDB                        |
+| `DB_PORT`               | `3306`             | Порт MariaDB                        |
+| `DB_USERNAME`           | `pollapp`          | Користувач MariaDB                  |
+| `DB_PASSWORD`           | `asdf1234`         | Пароль MariaDB                      |
+| `APP_TIME_ZONE`         | `UTC`              | Зона для інтерпретації/показу дедлайнів (зберігаються як UTC) |
+| `SPRING_DATASOURCE_URL` | *(задає compose)*  | Повний JDBC URL (має пріоритет)     |
 
----
+## Застереження про використання ШІ
 
-## Environment variables
-
-| Variable                | Default            | Description                     |
-|-------------------------|--------------------|---------------------------------|
-| `DB_HOST`               | `localhost`        | MariaDB host                    |
-| `DB_PORT`               | `3306`             | MariaDB port                    |
-| `SPRING_DATASOURCE_URL` | *(set by compose)* | Full JDBC URL (overrides above) |
-
----
-
-## Notes on data volumes
-
-- Full-stack compose stores DB data in `myproject-backend/db/db-data/`
-- Dev-only compose stores data in `myproject-backend/db/db-data-dev/`
-
-If you are switching between two MariaDB versions or had a previous PostgreSQL setup, delete the corresponding data directory before first run — the binary formats are incompatible:
-
-```bash
-rm -rf myproject-backend/db/db-data      # full-stack volume
-rm -rf myproject-backend/db/db-data-dev  # dev volume
-```
-
----
-
-## AI Usage Disclosure
-
-Approximately **25%** of the work on this project was carried out with the assistance
-of an AI coding assistant (Claude Code). The remaining ~75% — including the overall
-architecture, the domain and business logic, and all design decisions — was done by
-the author.
-
-**Where AI assistance was used (~25%):**
-
-- Generating and refining boilerplate (DTOs, getters/setters, repository method signatures)
-- Writing and expanding the unit / controller test suite (JUnit 5 + Mockito)
-- Drafting and formatting this `README.md` documentation
-- Explaining framework behaviour and suggesting fixes during debugging
-
-**Done independently by the author (~75%):**
-
-- Project idea, requirements and overall architecture (backend / frontend / DB split)
-- Domain model and business rules (access control, invite limits, answer validation)
-- REST API design and the React frontend
-- Integration of all components and final review of AI-generated output
-
-All AI-generated code was read, understood, and verified by the author before being
-included in the project.
+Частини проєкту розроблено за допомогою ШІ-асистента (Claude Code), зокрема: серверний
+Thymeleaf-інтерфейс і вхід/вихід через форму, шаблонний код (DTO, сигнатури методів
+репозиторіїв), набір тестів JUnit 5 / MockMvc, двомовність та цей `README.md`. Ідея проєкту,
+доменна модель і бізнес-правила (контроль доступу, правила запрошень, валідація відповідей) —
+авторські. Увесь згенерований ШІ код автор прочитав, зрозумів і перевірив перед включенням.
