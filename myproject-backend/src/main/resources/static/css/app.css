@@ -1,0 +1,199 @@
+/* PollApp — simple, clean stylesheet.
+   A light theme with modest rounding and quiet borders. No animations or effects;
+   the goal is a tidy, readable server-rendered UI. */
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    color: #1f2430;
+    background: #f6f7f9;
+    line-height: 1.5;
+}
+
+h1 { margin-top: 0; font-size: 1.6rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.05rem; }
+
+/* Top navigation bar */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.8rem 1.5rem;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+}
+.topbar a { color: #1f2430; text-decoration: none; }
+.topbar .brand { font-weight: 700; font-size: 1.2rem; color: #3b5bdb; }
+.topbar nav { display: flex; align-items: center; gap: 1rem; }
+.topbar nav > a { color: #555b66; font-weight: 500; }
+.topbar nav > a:hover { color: #3b5bdb; }
+
+/* Vertical separator between header groups */
+.nav-divider { width: 1px; height: 20px; background: #e1e4e9; display: inline-block; }
+
+/* EN / UK language switch */
+.lang-switch { display: inline-flex; border: 1px solid #d7dbe0; border-radius: 999px; overflow: hidden; }
+.lang-switch a { padding: 0.12rem 0.55rem; font-size: 0.8rem; color: #6b7280; font-weight: 600; }
+.lang-switch a:hover { background: #f0f1f4; }
+.lang-switch a.active { background: #3b5bdb; color: #fff; }
+
+/* Signed-in user name chip */
+.user-chip { background: #eef2ff; color: #3b5bdb; font-weight: 600; font-size: 0.85rem;
+    padding: 0.18rem 0.6rem; border-radius: 999px; }
+.link-btn {
+    background: none; border: none; color: #555b66;
+    cursor: pointer; text-decoration: underline; font-size: 0.95rem; padding: 0;
+}
+.inline { display: inline; }
+
+/* Page container */
+.container { max-width: 760px; margin: 2rem auto; padding: 0 1.5rem; }
+.auth-box { max-width: 360px; margin: 4rem auto; }
+
+/* Cards */
+.card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 1rem;
+}
+
+/* Form fields */
+label { display: block; margin: 0.8rem 0 0.3rem; font-weight: 600; }
+label.inline { display: inline; font-weight: normal; }
+input[type=text], input[type=password], input[type=email], input[type=number],
+input[type=datetime-local], textarea, select {
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid #ccd0d6;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: inherit;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: #3b5bdb; }
+textarea { min-height: 70px; resize: vertical; }
+
+/* Buttons */
+.btn {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #3b5bdb;
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+.btn:hover { background: #324dc2; }
+.btn.secondary { background: #fff; color: #1f2430; border-color: #ccd0d6; }
+.btn.secondary:hover { background: #f0f1f4; }
+.btn.danger { background: #d64545; }
+.btn.danger:hover { background: #bd3a3a; }
+.btn-row { display: flex; gap: 0.6rem; margin-top: 1rem; align-items: center; flex-wrap: wrap; }
+
+/* Badges */
+.badge {
+    font-size: 0.75rem; padding: 0.15rem 0.55rem; border-radius: 999px;
+    background: #eceef1; color: #555b66;
+}
+.badge.public { background: #e0ecff; color: #1d4ed8; }
+.badge.open   { background: #dcf5e4; color: #15803d; }
+.badge.finished { background: #fdecc8; color: #b45309; }
+.badge.todo { background: #fdecc8; color: #b45309; }
+.badge.done { background: #dcf5e4; color: #15803d; }
+
+/* Dashboard stats */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
+.stat-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.stat-card.stat-highlight { border-color: #3b5bdb; background: #eef2ff; }
+.stat-num { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.stat-label { font-size: 0.8rem; color: #6b7280; }
+
+/* Dashboard filter bar */
+.filter-bar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
+.filter-bar input[type=text] { flex: 1; min-width: 180px; margin: 0; }
+.filter-bar select { margin: 0; width: auto; }
+
+/* Poll cards / lists */
+ul.poll-list { list-style: none; padding: 0; margin: 0; }
+.poll-card { margin-bottom: 0.8rem; }
+.poll-title { font-weight: 600; font-size: 1.05rem; color: #1f2430; text-decoration: none; }
+.poll-title:hover { color: #3b5bdb; }
+.poll-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; color: #6b7280; font-size: 0.85rem; margin-top: 0.4rem; }
+.muted { color: #6b7280; font-size: 0.9rem; }
+
+/* Question blocks (poll form) */
+.question-block { border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.8rem; margin-bottom: 0.8rem; }
+.question-block > input, .question-block > select, .question-block > textarea { margin-bottom: 0.4rem; }
+.question-row { display: flex; gap: 0.6rem; margin-bottom: 0.5rem; }
+.question-row input { flex: 2; }
+.question-row select { flex: 1; }
+.invite-list { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.3rem 0 0.2rem; max-height: 180px; overflow-y: auto; }
+.invite-list label { font-weight: normal; }
+.invite-list input:disabled + span { color: #9aa0a8; }
+
+/* Collapsible "Invite users" picker on the create-poll form */
+details.invite-picker { border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.3rem 0.8rem; margin: 0.9rem 0; background: #fff; }
+details.invite-picker > summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; list-style: revert; }
+details.invite-picker[open] > summary { border-bottom: 1px solid #eee; margin-bottom: 0.5rem; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.4rem; border-bottom: 1px solid #eee; }
+
+/* Alerts / errors */
+.alert { background: #dcf5e4; border: 1px solid #a7e3bf; color: #15803d; padding: 0.6rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
+.alert.error-box { background: #fbe4e4; border-color: #f3b4b4; color: #b91c1c; }
+.error { color: #d64545; font-size: 0.9rem; margin: 0.2rem 0; }
+
+/* Result bars */
+.bar-track { background: #eceef1; border-radius: 6px; height: 14px; overflow: hidden; }
+.bar-fill { background: #3b5bdb; height: 100%; border-radius: 6px; transition: width 0.3s ease; }
+/* The leading option of a choice question stands out in green. */
+.leader .bar-fill { background: #37b24d; }
+.leader { font-weight: 600; }
+
+/* "Your answers" recap on the results page */
+.my-answers { background: #eef2ff; border: 1px solid #dbe4ff; border-radius: 10px;
+    padding: 0.8rem 1rem; margin-bottom: 1.2rem; }
+.my-answers ul { list-style: none; padding-left: 0; }
+
+/* QR / share box on the poll detail page */
+.share-box { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: 0.6rem; }
+.share-box img { border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+
+/* Theme toggle button in the top bar */
+.theme-toggle { background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 0; line-height: 1; }
+
+/* ─────────────────────────────  Dark theme  ───────────────────────────── */
+[data-theme="dark"] body { background: #14171d; color: #e4e7ec; }
+[data-theme="dark"] .topbar { background: #1b1f27; border-bottom-color: #2c333f; }
+[data-theme="dark"] .topbar a,
+[data-theme="dark"] .topbar nav > a,
+[data-theme="dark"] .topbar .user,
+[data-theme="dark"] .link-btn { color: #c3c9d4; }
+[data-theme="dark"] .topbar .brand { color: #748ffc; }
+[data-theme="dark"] .card,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] details.invite-picker { background: #1e232c; border-color: #2c333f; }
+[data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select {
+    background: #222834; color: #e4e7ec; border-color: #39414f; }
+[data-theme="dark"] .btn.secondary { background: #222834; color: #e4e7ec; border-color: #39414f; }
+[data-theme="dark"] .btn.secondary:hover { background: #2a303c; }
+[data-theme="dark"] .muted, [data-theme="dark"] .stat-label, [data-theme="dark"] .poll-meta { color: #9aa3b2; }
+[data-theme="dark"] .poll-title, [data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3 { color: #e4e7ec; }
+[data-theme="dark"] th, [data-theme="dark"] td { border-bottom-color: #2c333f; }
+[data-theme="dark"] .bar-track { background: #2c333f; }
+[data-theme="dark"] .my-answers { background: #1d2740; border-color: #2a3a5e; }
+[data-theme="dark"] .stat-card.stat-highlight { background: #1d2740; border-color: #3b5bdb; }
+[data-theme="dark"] .nav-divider { background: #2c333f; }
+[data-theme="dark"] .lang-switch { border-color: #39414f; }
+[data-theme="dark"] .lang-switch a { color: #9aa3b2; }
+[data-theme="dark"] .lang-switch a:hover { background: #2a303c; }
+[data-theme="dark"] .lang-switch a.active { background: #3b5bdb; color: #fff; }
+[data-theme="dark"] .user-chip { background: #1d2740; color: #91a7ff; }

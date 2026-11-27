@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Vote')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <div th:if="${error}" class="alert error-box" th:text="${error}"></div>
+
+    <div class="card">
+        <h1 th:text="${poll.title}">Title</h1>
+        <p th:if="${poll.description}" th:text="${poll.description}">Description</p>
+        <p class="muted" th:if="${poll.dueDate}"
+           th:text="#{vote.closes(${#temporals.format(poll.dueDate, 'yyyy-MM-dd HH:mm')}, ${appZone})}">Closes</p>
+
+        <form th:action="@{/polls/{id}/vote(id=${poll.id})}" method="post">
+            <div th:each="q, qi : ${poll.questions}" class="card" style="box-shadow:none;border:1px solid #eee;"
+                 th:with="prev=${submitted != null ? submitted.get('q_' + q.id) : null}">
+                <p><strong th:text="${qi.count} + '. ' + ${q.questionText}">Question</strong></p>
+
+                <!-- TEXT -->
+                <div th:if="${q.answerType.name() == 'TEXT'}">
+                    <input type="text" th:name="'q_' + ${q.id}" placeholder="Your answer"
+                           th:value="${prev != null ? prev[0] : ''}"/>
+                </div>
+
+                <!-- NUMERIC -->
+                <div th:if="${q.answerType.name() == 'NUMERIC'}">
+                    <input type="number" step="any" th:name="'q_' + ${q.id}" placeholder="A number"
+                           th:value="${prev != null ? prev[0] : ''}"/>
+                </div>
+
+                <!-- BOOLEAN -->
+                <div th:if="${q.answerType.name() == 'BOOLEAN'}">
+                    <label class="inline"><input type="radio" th:name="'q_' + ${q.id}" value="true"
+                            th:checked="${prev != null and prev.contains('true')}"/> Yes</label>
+                    &nbsp;
+                    <label class="inline"><input type="radio" th:name="'q_' + ${q.id}" value="false"
+                            th:checked="${prev != null and prev.contains('false')}"/> No</label>
+                </div>
+
+                <!-- SINGLE_CHOICE -->
+                <div th:if="${q.answerType.name() == 'SINGLE_CHOICE'}">
+                    <label class="inline" style="display:block;" th:each="opt : ${q.options}">
+                        <input type="radio" th:name="'q_' + ${q.id}" th:value="${opt.id}"
+                               th:checked="${prev != null and prev.contains(opt.id.toString())}"/>
+                        <span th:text="${opt.text}">option</span>
+                    </label>
+                </div>
+
+                <!-- MULTIPLE_CHOICE -->
+                <div th:if="${q.answerType.name() == 'MULTIPLE_CHOICE'}">
+                    <label class="inline" style="display:block;" th:each="opt : ${q.options}">
+                        <input type="checkbox" th:name="'q_' + ${q.id}" th:value="${opt.id}"
+                               th:checked="${prev != null and prev.contains(opt.id.toString())}"/>
+                        <span th:text="${opt.text}">option</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button type="submit" class="btn" th:text="#{vote.submit}">Submit vote</button>
+                <a class="btn secondary" th:href="@{/polls}" th:text="#{common.cancel}">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

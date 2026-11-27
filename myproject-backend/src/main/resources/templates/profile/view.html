@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Profile')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <div th:if="${message}" class="alert" th:text="${message}"></div>
+    <div th:if="${error}" class="alert error-box" th:text="${error}"></div>
+
+    <div class="card">
+        <h1 th:text="#{profile.title}">My profile</h1>
+        <table>
+            <tr><th th:text="#{profile.username}">Username</th><td th:text="${user.username}">user</td></tr>
+            <tr><th th:text="#{profile.email}">Email</th><td th:text="${user.email}">email</td></tr>
+            <tr><th th:text="#{profile.role}">Role</th><td th:text="${user.role}">USER</td></tr>
+        </table>
+
+        <h3 style="margin-top:1.4rem;" th:text="#{profile.activity}">Your activity</h3>
+        <div class="stats-grid" th:if="${stats}">
+            <div class="stat-card"><span class="stat-num" th:text="${stats.created}">0</span><span class="stat-label" th:text="#{stats.created}">Polls created</span></div>
+            <div class="stat-card"><span class="stat-num" th:text="${stats.openCreated}">0</span><span class="stat-label" th:text="#{stats.open}">Open</span></div>
+            <div class="stat-card"><span class="stat-num" th:text="${stats.closedCreated}">0</span><span class="stat-label" th:text="#{stats.closed}">Closed</span></div>
+            <div class="stat-card"><span class="stat-num" th:text="${stats.voted}">0</span><span class="stat-label" th:text="#{stats.voted}">Polls you voted on</span></div>
+            <div class="stat-card"><span class="stat-num" th:text="${stats.pendingInvites}">0</span><span class="stat-label" th:text="#{stats.pending}">Pending invites</span></div>
+        </div>
+
+        <div class="btn-row" style="margin-top:1.2rem;">
+            <a class="btn" th:href="@{/profile/edit}" th:text="#{profile.edit}">Edit profile</a>
+            <form th:action="@{/profile/delete}" method="post" class="inline" th:attr="data-confirm=#{confirm.deleteaccount}">
+                <button type="submit" class="btn danger" th:text="#{profile.delete}">Delete account</button>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

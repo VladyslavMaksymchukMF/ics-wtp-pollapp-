@@ -5,6 +5,12 @@ db-data-dev/
 # IDE
 .idea/
 
+# macOS
+.DS_Store
+
+# Local documents (presentation / report drafts)
+*.docx
+
 # Maven
 target/
 *.class

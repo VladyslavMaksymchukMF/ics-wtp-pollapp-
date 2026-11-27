@@ -2,27 +2,30 @@ package com.example.pollapp.model;
 
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 @Entity
-@Table(name = "polls")
+@Table(name = "polls", uniqueConstraints =
+        @UniqueConstraint(name = "uk_poll_creator_title", columnNames = {"creator_id", "title"}))
 public class Poll {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false)
+    // Title is unique per creator (not globally), enforced by the composite constraint above.
+    @Column(nullable = false)
     private String title;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    private LocalDateTime dueDate;
+    // Stored as a UTC instant so the deadline is unambiguous regardless of time zone.
+    private Instant dueDate;
 
     @Column(nullable = false)
     private boolean finished = false;
@@ -50,7 +53,7 @@ public class Poll {
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
-    public LocalDateTime getDueDate() { return dueDate; }
+    public Instant getDueDate() { return dueDate; }
     public boolean isFinished() { return finished; }
     public boolean isPublic() { return isPublic; }
     public User getCreator() { return creator; }
@@ -59,10 +62,19 @@ public class Poll {
 
     public void setTitle(String title) { this.title = title; }
     public void setDescription(String description) { this.description = description; }
-    public void setDueDate(LocalDateTime dueDate) { this.dueDate = dueDate; }
+    public void setDueDate(Instant dueDate) { this.dueDate = dueDate; }
     public void setFinished(boolean finished) { this.finished = finished; }
     public void setPublic(boolean isPublic) { this.isPublic = isPublic; }
     public void setCreator(User creator) { this.creator = creator; }
     public void setQuestions(List<Question> questions) { this.questions = questions; }
     public void setInvitedUsers(Set<User> invitedUsers) { this.invitedUsers = invitedUsers; }
+
+    /**
+     * Canonical "closed" definition shared by the dashboard cards and the results-visibility
+     * policy: a poll is closed once it is explicitly finished or its due date has passed. Keeping
+     * it here avoids the predicate drifting between the places that need it.
+     */
+    public boolean isClosedAt(Instant now) {
+        return finished || (dueDate != null && dueDate.isBefore(now));
+    }
 }

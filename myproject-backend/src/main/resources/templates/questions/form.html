@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Question')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <h1 th:text="${editing} ? #{questionform.edit} : #{questionform.add}">Question</h1>
+
+    <form class="card"
+          th:object="${questionForm}"
+          th:action="${editing}
+              ? @{/polls/{pollId}/questions/{qId}(pollId=${pollId},qId=${questionId})}
+              : @{/polls/{pollId}/questions(pollId=${pollId})}"
+          method="post">
+
+        <label for="questionText" th:text="#{question.text}">Question text</label>
+        <input type="text" id="questionText" th:field="*{questionText}"/>
+        <p class="error" th:if="${#fields.hasErrors('questionText')}" th:errors="*{questionText}">err</p>
+
+        <label for="answerType" th:text="#{question.answertype}">Answer type</label>
+        <select id="answerType" th:field="*{answerType}">
+            <option th:each="t : ${answerTypes}" th:value="${t}" th:text="${t}">TYPE</option>
+        </select>
+        <p class="error" th:if="${#fields.hasErrors('answerType')}" th:errors="*{answerType}">err</p>
+
+        <label for="optionsText"><span th:text="#{question.options.label}">Options</span> <span class="muted" th:text="#{question.options.hint}">(one per line — only for choice questions)</span></label>
+        <textarea id="optionsText" th:field="*{optionsText}" placeholder="Option A&#10;Option B&#10;Option C"></textarea>
+
+        <div class="btn-row">
+            <button type="submit" class="btn" th:text="${editing} ? #{common.save} : #{common.add}">Save</button>
+            <a class="btn secondary" th:href="@{/polls/{pollId}(pollId=${pollId})}" th:text="#{common.cancel}">Cancel</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>

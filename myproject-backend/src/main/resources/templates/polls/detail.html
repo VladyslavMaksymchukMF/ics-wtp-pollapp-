@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Poll')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <div th:if="${message}" class="alert" th:text="${message}"></div>
+    <div th:if="${error}" class="alert error-box" th:text="${error}"></div>
+
+    <div class="card">
+        <div class="btn-row" style="justify-content: space-between;">
+            <h1 th:text="${poll.title}">Title</h1>
+            <span>
+                <span class="badge public" th:if="${poll.isPublic()}" th:text="#{badge.public}">public</span>
+                <span class="badge" th:unless="${poll.isPublic()}" th:text="#{badge.private}">private</span>
+                <span class="badge finished" th:if="${poll.finished}" th:text="#{badge.finished}">finished</span>
+            </span>
+        </div>
+        <p class="muted" th:if="${poll.isPublic()}" th:text="#{poll.public.desc}">Public — any signed-in user can vote.</p>
+        <p class="muted" th:unless="${poll.isPublic()}" th:text="#{poll.private.desc}">Private — only invited users can vote.</p>
+        <p th:if="${poll.description}" th:text="${poll.description}">Description</p>
+        <p class="muted" th:if="${poll.dueDate}"
+           th:text="#{poll.due} + ' ' + ${#temporals.format(poll.dueDate, 'yyyy-MM-dd HH:mm')} + ' (' + ${appZone} + ')'">Due</p>
+        <p class="muted" th:text="#{poll.createdby(${poll.creatorUsername})}">by</p>
+
+        <h3 th:text="#{questions.title}">Questions</h3>
+        <table>
+            <thead><tr><th th:text="#{col.num}">#</th><th th:text="#{col.question}">Question</th><th th:text="#{col.type}">Type</th><th th:if="${canManage}"></th></tr></thead>
+            <tbody>
+            <tr th:each="q, i : ${poll.questions}">
+                <td th:text="${i.count}">1</td>
+                <td>
+                    <span th:text="${q.questionText}">text</span>
+                    <ul th:if="${!q.options.isEmpty()}" class="muted" style="margin:0.2rem 0 0 1rem;">
+                        <li th:each="opt : ${q.options}" th:text="${opt.text}">option</li>
+                    </ul>
+                </td>
+                <td th:text="${q.answerType}">TEXT</td>
+                <td th:if="${canManage}">
+                    <a th:href="@{/polls/{p}/questions/{q}/edit(p=${poll.id},q=${q.id})}" th:text="#{common.edit}">edit</a>
+                    <form th:action="@{/polls/{p}/questions/{q}/delete(p=${poll.id},q=${q.id})}"
+                          method="post" class="inline" th:attr="data-confirm=#{confirm.deletequestion}">
+                        <button type="submit" class="link-btn" style="color:#d90429;" th:text="#{common.delete}">delete</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${canManage}">
+            <a class="btn secondary" th:href="@{/polls/{p}/questions/new(p=${poll.id})}" th:text="#{question.add}">+ Add question</a>
+        </p>
+
+        <div>
+            <h3 th:text="#{invited.heading}">Invited users</h3>
+
+            <ul th:if="${!poll.invitedUsernames.isEmpty()}" style="list-style:none;padding:0;">
+                <li th:each="u : ${poll.invitedUsernames}" style="margin:0.2rem 0;">
+                    <span th:text="${u}">user</span>
+                    <form th:if="${canInvite}" method="post" class="inline"
+                          th:action="@{/polls/{p}/invites/{u}/delete(p=${poll.id},u=${u})}">
+                        <button type="submit" class="link-btn" style="color:#d90429;" th:text="#{invite.remove}">remove</button>
+                    </form>
+                </li>
+            </ul>
+            <p th:if="${poll.invitedUsernames.isEmpty()}" class="muted" th:text="#{invited.none}">No one invited yet.</p>
+
+            <!-- Invite form: creator, private poll. Any number of users can be invited. -->
+            <div th:if="${canInvite && !poll.isPublic()}">
+                <form th:action="@{/polls/{p}/invites(p=${poll.id})}" method="post" class="btn-row"
+                      th:if="${invitableUsers != null && !invitableUsers.isEmpty()}">
+                    <select name="username">
+                        <option th:each="u : ${invitableUsers}" th:value="${u}" th:text="${u}">user</option>
+                    </select>
+                    <button type="submit" class="btn secondary" th:text="#{invite.user}">+ Invite user</button>
+                </form>
+                <p class="muted" th:if="${invitableUsers == null || invitableUsers.isEmpty()}"
+                   th:text="#{invite.nomore}">No more users available to invite.</p>
+            </div>
+            <p class="muted" th:if="${canInvite && poll.isPublic()}" th:text="#{invited.public.note}">
+                This poll is public — anyone signed in can vote, so invitations aren't needed.
+            </p>
+        </div>
+
+        <div>
+            <h3 th:text="#{share.title}">Share</h3>
+            <div class="share-box">
+                <img th:if="${poll.isPublic()}" id="qr" alt="QR code linking to this poll" width="160" height="160"/>
+                <div>
+                    <div class="btn-row" style="margin-top:0;">
+                        <input type="text" id="shareLink" readonly style="min-width:240px;"/>
+                        <button type="button" class="btn secondary" id="copyLink"
+                                th:data-copy="#{share.copy}" th:data-copied="#{share.copied}" th:text="#{share.copy}">Copy link</button>
+                    </div>
+                    <p class="muted" th:if="${poll.isPublic()}" th:text="#{share.scan}">Scan the QR to open this public poll and vote.</p>
+                    <p class="muted" th:unless="${poll.isPublic()}" th:text="#{share.private}">Private poll — only invited users can open this link.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="btn-row">
+            <a th:unless="${isOwner}" class="btn" th:href="@{/polls/{id}/vote(id=${poll.id})}" th:text="#{poll.vote}">Vote</a>
+            <a class="btn secondary" th:href="@{/polls/{id}/results(id=${poll.id})}" th:text="#{poll.results}">Results</a>
+            <a th:if="${isOwner}" class="btn" th:href="@{/polls/{id}/edit(id=${poll.id})}" th:text="#{common.edit}">Edit</a>
+            <form th:if="${isOwner and !poll.finished}" th:action="@{/polls/{id}/finish(id=${poll.id})}" method="post" class="inline"
+                  th:attr="data-confirm=#{confirm.closenow}">
+                <button type="submit" class="btn secondary" th:text="#{poll.closenow}">Close now</button>
+            </form>
+            <form th:if="${isOwner}" th:action="@{/polls/{id}/delete(id=${poll.id})}" method="post" class="inline"
+                  th:attr="data-confirm=#{confirm.delete}">
+                <button type="submit" class="btn danger" th:text="#{poll.delete}">Delete</button>
+            </form>
+            <a class="btn secondary" th:href="@{/polls}" th:text="#{common.back}">Back</a>
+        </div>
+    </div>
+</div>
+<!-- Share box: build the absolute poll link client-side; QR via a public generator (public polls only). -->
+<script th:inline="javascript">
+    (function () {
+        var id = [[${poll.id}]];
+        var url = window.location.origin + '/polls/' + id;
+        var link = document.getElementById('shareLink');
+        if (link) link.value = url;
+        var qr = document.getElementById('qr');
+        if (qr) qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(url);
+        var btn = document.getElementById('copyLink');
+        if (btn) btn.addEventListener('click', function () {
+            navigator.clipboard.writeText(url).then(function () {
+                btn.textContent = btn.getAttribute('data-copied') || 'Copied!';
+                setTimeout(function () { btn.textContent = btn.getAttribute('data-copy') || 'Copy link'; }, 1500);
+            });
+        });
+    })();
+</script>
+</body>
+</html>

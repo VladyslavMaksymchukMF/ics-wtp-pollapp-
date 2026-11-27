@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Not found')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <div class="card">
+        <h1 th:text="#{error.notfound.title}">Not found</h1>
+        <p th:text="${message} ?: #{error.notfound.default}">The resource could not be found.</p>
+        <a class="btn" th:href="@{/polls}" th:text="#{error.backtopolls}">Back to my polls</a>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${title}">PollApp</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+    <!-- Apply the saved theme before the body paints to avoid a flash of the wrong theme. -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+        }
+    </script>
+</head>
+<body>
+<header th:fragment="header" class="topbar">
+    <a th:href="@{/polls}" class="brand">PollApp</a>
+    <nav>
+        <a th:href="@{/polls}" th:text="#{nav.mypolls}">My Polls</a>
+        <a th:href="@{/profile}" th:text="#{nav.profile}">Profile</a>
+
+        <span class="nav-divider"></span>
+
+        <button type="button" id="themeToggle" class="theme-toggle" title="Toggle dark mode" aria-label="Toggle dark mode">🌙</button>
+
+        <span class="lang-switch">
+            <a th:href="@{${currentPath}(lang='en')}" th:classappend="${currentLang == 'en'} ? 'active'">EN</a>
+            <a th:href="@{${currentPath}(lang='uk')}" th:classappend="${currentLang == 'uk'} ? 'active'">UK</a>
+        </span>
+
+        <span class="nav-divider"></span>
+
+        <span class="user-chip"><span sec:authentication="name">user</span></span>
+        <form th:action="@{/logout}" method="post" class="inline">
+            <button type="submit" class="link-btn" th:text="#{nav.logout}">Logout</button>
+        </form>
+    </nav>
+    <script>
+        // Dark-mode toggle (persisted in localStorage).
+        (function () {
+            var btn = document.getElementById('themeToggle');
+            if (btn) {
+                var sync = function () {
+                    btn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+                };
+                sync();
+                btn.addEventListener('click', function () {
+                    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+                    if (dark) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('theme', 'light'); }
+                    else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('theme', 'dark'); }
+                    sync();
+                });
+            }
+            // Localized confirmation dialogs: any form with data-confirm asks before submitting.
+            document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+                f.addEventListener('submit', function (e) {
+                    if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();
+                });
+            });
+        })();
+    </script>
+</header>
+</body>
+</html>

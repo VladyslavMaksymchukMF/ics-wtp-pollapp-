@@ -20,7 +20,10 @@ public class Answer {
     @JoinColumn(name = "respondent_id", nullable = false)
     private User respondent;
 
-    @Column(name = "answer_value", nullable = false)
+    // Widened beyond the default 255: holds long TEXT answers and the comma-separated option ids
+    // of multi-choice questions. Prod uses a TEXT column (see V2 migration); this length drives the
+    // H2 schema the tests build from the entities. Free-text length is capped in AnswerService.
+    @Column(name = "answer_value", nullable = false, length = 4096)
     private String value;
 
     public Answer() {}

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Results')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <div th:if="${message}" class="alert" th:text="${message}"></div>
+
+    <div class="card">
+        <div class="btn-row" style="justify-content: space-between;">
+            <h1 th:text="${poll.title} + #{results.suffix}">Results</h1>
+            <span>
+                <span class="badge open" th:unless="${poll.isClosed()}" title="Live — refreshes every 10s" th:text="#{badge.live}">● live</span>
+                <span class="badge public" th:if="${poll.isPublic()}" th:text="#{badge.public}">public</span>
+                <span class="badge finished" th:if="${poll.finished}" th:text="#{badge.finished}">finished</span>
+            </span>
+        </div>
+
+        <!-- The viewer's own submitted answers (shown after they vote) -->
+        <div th:if="${myAnswers != null and !myAnswers.isEmpty()}" class="my-answers">
+            <strong th:text="#{results.youranswers}">Your answers</strong>
+            <ul style="margin:0.4rem 0 0 1rem;">
+                <li th:each="a : ${myAnswers}">
+                    <span th:text="${a.questionText}">Q</span> —
+                    <strong th:text="${a.displayValue}">value</strong>
+                </li>
+            </ul>
+        </div>
+
+        <div th:each="r, ri : ${results}" style="margin-bottom:1.4rem;">
+            <p><strong th:text="${ri.count} + '. ' + ${r.text}">Question</strong>
+               <span class="muted" th:text="#{results.responses(${r.totalResponses})}">(0)</span></p>
+
+            <!-- Choice: one bar per option; the leading option(s) get a trophy -->
+            <div th:if="${r.type.name() == 'SINGLE_CHOICE' or r.type.name() == 'MULTIPLE_CHOICE'}">
+                <div th:each="o : ${r.options}" style="margin:0.3rem 0;"
+                     th:classappend="${o.count == r.leadingCount and r.leadingCount > 0} ? 'leader'">
+                    <div style="display:flex;justify-content:space-between;font-size:0.9rem;">
+                        <span>
+                            <span th:if="${o.count == r.leadingCount and r.leadingCount > 0}" title="Leading">🏆 </span>
+                            <span th:text="${o.label}">option</span>
+                        </span>
+                        <span class="muted" th:text="${o.count} + ' (' + ${o.percent} + '%)'">0</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" th:style="'width:' + ${o.percent} + '%'"></div></div>
+                </div>
+            </div>
+
+            <!-- Boolean: yes / no bars -->
+            <div th:if="${r.type.name() == 'BOOLEAN'}">
+                <div style="margin:0.3rem 0;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.9rem;">
+                        <span th:text="#{results.yes}">Yes</span><span class="muted" th:text="${r.yesCount} + ' (' + ${r.yesPercent} + '%)'">0</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" th:style="'width:' + ${r.yesPercent} + '%'"></div></div>
+                </div>
+                <div style="margin:0.3rem 0;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.9rem;">
+                        <span th:text="#{results.no}">No</span><span class="muted" th:text="${r.noCount} + ' (' + ${r.noPercent} + '%)'">0</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" th:style="'width:' + ${r.noPercent} + '%'"></div></div>
+                </div>
+            </div>
+
+            <!-- Numeric: average -->
+            <div th:if="${r.type.name() == 'NUMERIC'}">
+                <p th:if="${r.average != null}" th:text="#{results.average(${r.average})}">Average</p>
+                <p th:unless="${r.average != null}" class="muted" th:text="#{results.nonumeric}">No numeric responses yet.</p>
+            </div>
+
+            <!-- Text: list answers -->
+            <div th:if="${r.type.name() == 'TEXT'}">
+                <ul>
+                    <li th:each="t : ${r.textAnswers}" th:text="${t}">answer</li>
+                </ul>
+                <p th:if="${r.textAnswers.isEmpty()}" class="muted" th:text="#{results.noresponses}">No responses yet.</p>
+            </div>
+        </div>
+
+        <div class="btn-row">
+            <a class="btn secondary" th:href="@{/polls/{id}(id=${poll.id})}" th:text="#{results.back}">Back to poll</a>
+        </div>
+    </div>
+</div>
+
+<!-- Celebrate a fresh vote with a short, dependency-free confetti burst. -->
+<script th:if="${message != null and #strings.contains(message, 'Thanks')}">
+(function () {
+  var c = document.createElement('canvas');
+  c.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999';
+  document.body.appendChild(c);
+  var ctx = c.getContext('2d'), W, H;
+  function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  var colors = ['#3b5bdb','#51cf66','#ffd43b','#ff6b6b','#845ef7'];
+  var parts = [];
+  for (var i = 0; i < 140; i++) parts.push({
+    x: Math.random()*W, y: -20 - Math.random()*H*0.3,
+    vx: (Math.random()-0.5)*4, vy: 3 + Math.random()*4,
+    s: 5 + Math.random()*6, col: colors[i % colors.length],
+    a: Math.random()*Math.PI, va: (Math.random()-0.5)*0.3
+  });
+  var start = Date.now();
+  (function frame(){
+    ctx.clearRect(0,0,W,H);
+    parts.forEach(function(p){
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.a += p.va;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+      ctx.fillStyle = p.col; ctx.fillRect(-p.s/2, -p.s/2, p.s, p.s); ctx.restore();
+    });
+    if (Date.now() - start < 2500) requestAnimationFrame(frame); else c.remove();
+  })();
+})();
+</script>
+
+<!-- Live results: while the poll is still open, refresh the counts every 10s. -->
+<script th:if="${!poll.isClosed()}">
+    setTimeout(function () { window.location.reload(); }, 10000);
+</script>
+</body>
+</html>

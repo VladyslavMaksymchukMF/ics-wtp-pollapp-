@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Login')}"></head>
+<body>
+<div class="container auth-box">
+    <div class="card">
+        <h1 th:text="#{auth.signin.title}">Sign in</h1>
+        <div th:if="${param.logout}" class="alert" th:text="#{auth.loggedout}">You have been logged out.</div>
+        <div th:if="${param.registered}" class="alert" th:text="#{auth.registered}">Account created — please sign in.</div>
+        <div th:if="${param.deleted}" class="alert" th:text="#{auth.deleted}">Your account has been deleted.</div>
+        <div th:if="${param.error}" class="alert error-box" th:text="#{auth.badcreds}">Invalid username or password.</div>
+
+        <form th:action="@{/login}" method="post">
+            <label for="username" th:text="#{auth.username}">Username</label>
+            <input type="text" id="username" name="username" required autofocus/>
+
+            <label for="password" th:text="#{auth.password}">Password</label>
+            <input type="password" id="password" name="password" required/>
+
+            <div class="btn-row">
+                <button type="submit" class="btn" th:text="#{auth.signin.button}">Sign in</button>
+                <a class="btn secondary" th:href="@{/register}" th:text="#{auth.register.link}">Register</a>
+            </div>
+        </form>
+        <span class="lang-switch" style="margin-top:1rem;">
+            <a th:href="@{${currentPath}(lang='en')}" th:classappend="${currentLang == 'en'} ? 'active'">EN</a>
+            <a th:href="@{${currentPath}(lang='uk')}" th:classappend="${currentLang == 'uk'} ? 'active'">UK</a>
+        </span>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Register')}"></head>
+<body>
+<div class="container auth-box">
+    <div class="card">
+        <h1 th:text="#{auth.create.title}">Create account</h1>
+
+        <form th:object="${registerRequest}" th:action="@{/register}" method="post">
+            <div th:if="${#fields.hasGlobalErrors()}" class="alert error-box">
+                <p class="error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">error</p>
+            </div>
+
+            <label for="username" th:text="#{auth.username}">Username</label>
+            <input type="text" id="username" th:field="*{username}"/>
+            <p class="error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">err</p>
+
+            <label for="email" th:text="#{auth.email}">Email</label>
+            <input type="email" id="email" th:field="*{email}"/>
+            <p class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">err</p>
+
+            <label for="password" th:text="#{auth.password}">Password</label>
+            <input type="password" id="password" th:field="*{password}"/>
+            <p class="error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">err</p>
+
+            <div class="btn-row">
+                <button type="submit" class="btn" th:text="#{auth.register.button}">Register</button>
+                <a class="btn secondary" th:href="@{/login}" th:text="#{auth.backtologin}">Back to login</a>
+            </div>
+        </form>
+        <span class="lang-switch" style="margin-top:1rem;">
+            <a th:href="@{${currentPath}(lang='en')}" th:classappend="${currentLang == 'en'} ? 'active'">EN</a>
+            <a th:href="@{${currentPath}(lang='uk')}" th:classappend="${currentLang == 'uk'} ? 'active'">UK</a>
+        </span>
+    </div>
+</div>
+</body>
+</html>

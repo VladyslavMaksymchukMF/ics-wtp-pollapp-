@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My Polls')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <div th:if="${message}" class="alert" th:text="${message}"></div>
+
+    <div class="btn-row" style="justify-content: space-between; align-items: center;">
+        <h1 style="margin:0;" th:text="#{dash.title}">Dashboard</h1>
+        <a class="btn" th:href="@{/polls/new}" th:text="#{poll.new}">+ New poll</a>
+    </div>
+
+    <!-- Summary stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-num" th:text="${stats.created}">0</span>
+            <span class="stat-label" th:text="#{stats.created}">Polls created</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-num" th:text="${stats.openCreated}">0</span>
+            <span class="stat-label" th:text="#{stats.open}">Open</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-num" th:text="${stats.closedCreated}">0</span>
+            <span class="stat-label" th:text="#{stats.closed}">Closed</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-num" th:text="${stats.voted}">0</span>
+            <span class="stat-label" th:text="#{stats.voted}">Polls you voted on</span>
+        </div>
+        <div class="stat-card" th:classappend="${stats.pendingInvites > 0} ? 'stat-highlight' : ''">
+            <span class="stat-num" th:text="${stats.pendingInvites}">0</span>
+            <span class="stat-label" th:text="#{stats.pending}">Pending invites</span>
+        </div>
+    </div>
+
+    <!-- Search + status filter (applies to My Polls; search also filters the lists below) -->
+    <form class="filter-bar" method="get" th:action="@{/polls}">
+        <input type="text" name="q" th:value="${q}" th:placeholder="#{filter.search}" placeholder="Search by title…"/>
+        <select name="filter">
+            <option value="all"    th:selected="${filter == 'all'}"    th:text="#{filter.all}">All</option>
+            <option value="open"   th:selected="${filter == 'open'}"   th:text="#{filter.open}">Open</option>
+            <option value="closed" th:selected="${filter == 'closed'}" th:text="#{filter.closed}">Closed</option>
+            <option value="public" th:selected="${filter == 'public'}" th:text="#{filter.public}">Public</option>
+        </select>
+        <button type="submit" class="btn secondary" th:text="#{common.apply}">Apply</button>
+        <a class="btn secondary" th:href="@{/polls}" th:if="${(q != null && !q.isEmpty()) || filter != 'all'}" th:text="#{common.reset}">Reset</a>
+    </form>
+
+    <h2 style="margin-top:1.5rem;" th:text="#{mypolls.title}">My Polls</h2>
+    <div th:if="${polls.isEmpty()}" th:with="filtering=${(q != null and !q.isEmpty()) or filter != 'all'}">
+        <!-- Filter/search matched nothing -->
+        <p th:if="${filtering}" class="muted" th:text="#{mypolls.empty.filter}">No polls match — try a different search or filter.</p>
+        <!-- Genuinely no polls yet: show a friendly call to action -->
+        <div th:unless="${filtering}" class="card" style="text-align:center; padding:2rem 1rem;">
+            <p class="muted" style="margin-top:0;" th:text="#{mypolls.empty.nofilter}">You haven't created any polls yet.</p>
+            <a class="btn" th:href="@{/polls/new}" th:text="#{mypolls.empty.cta}">+ Create your first poll</a>
+        </div>
+    </div>
+
+    <ul class="poll-list">
+        <li th:each="poll : ${polls}" class="card poll-card">
+            <div class="btn-row" style="justify-content: space-between; align-items:flex-start;">
+                <a class="poll-title" th:href="@{/polls/{id}(id=${poll.id})}" th:text="${poll.title}">Title</a>
+                <span>
+                    <span class="badge public" th:if="${poll.isPublic()}" th:text="#{badge.public}">public</span>
+                    <span class="badge" th:unless="${poll.isPublic()}" th:text="#{badge.private}">private</span>
+                    <span class="badge open" th:unless="${poll.closed}" th:text="#{badge.open}">open</span>
+                    <span class="badge finished" th:if="${poll.closed}" th:text="#{badge.closed}">closed</span>
+                </span>
+            </div>
+            <div class="poll-meta">
+                <span th:text="#{meta.questions(${poll.questionCount})}">0 questions</span>
+                <span>·</span>
+                <span th:text="#{meta.responses(${poll.responseCount})}">0 responses</span>
+                <span>·</span>
+                <span th:text="${poll.dueLabel}">deadline</span>
+            </div>
+        </li>
+    </ul>
+
+    <nav class="btn-row" th:if="${page != null && page.totalPages > 1}" style="justify-content: center;">
+        <a class="btn secondary"
+           th:href="@{/polls(page=${page.number - 1}, q=${q}, filter=${filter})}"
+           th:if="${!page.first}">&laquo; Prev</a>
+        <span class="muted" th:text="'Page ' + (${page.number + 1}) + ' of ' + ${page.totalPages}">Page</span>
+        <a class="btn secondary"
+           th:href="@{/polls(page=${page.number + 1}, q=${q}, filter=${filter})}"
+           th:if="${!page.last}">Next &raquo;</a>
+    </nav>
+
+    <h2 th:if="${!invitedPolls.isEmpty()}" style="margin-top:2rem;" th:text="#{invited.title}">Invited to vote</h2>
+    <ul class="poll-list" id="invitedList" data-paginate="5" th:data-label="#{showall.label}">
+        <li th:each="poll : ${invitedPolls}" class="card poll-card">
+            <div class="btn-row" style="justify-content: space-between; align-items:flex-start;">
+                <a class="poll-title" th:href="@{/polls/{id}(id=${poll.id})}" th:text="${poll.title}">Title</a>
+                <a class="btn" th:href="@{/polls/{id}/vote(id=${poll.id})}" th:text="#{poll.vote}">Vote</a>
+            </div>
+            <div class="poll-meta">
+                <span class="badge todo" th:text="#{badge.notvoted}">not voted</span>
+                <span>·</span>
+                <span th:text="#{poll.by(${poll.creatorUsername})}">by</span>
+                <span>·</span>
+                <span th:text="#{meta.questions(${poll.questionCount})}">0 questions</span>
+                <span>·</span>
+                <span th:text="${poll.dueLabel}">deadline</span>
+            </div>
+        </li>
+    </ul>
+
+    <h2 th:if="${!publicPolls.isEmpty()}" style="margin-top:2rem;" th:text="#{publicpolls.title}">Public polls</h2>
+    <ul class="poll-list" id="publicList" data-paginate="5" th:data-label="#{showall.label}">
+        <li th:each="poll : ${publicPolls}" class="card poll-card">
+            <div class="btn-row" style="justify-content: space-between; align-items:flex-start;">
+                <a class="poll-title" th:href="@{/polls/{id}(id=${poll.id})}" th:text="${poll.title}">Title</a>
+                <a class="btn" th:href="@{/polls/{id}/vote(id=${poll.id})}" th:text="#{poll.vote}">Vote</a>
+            </div>
+            <div class="poll-meta">
+                <span class="badge todo" th:text="#{badge.notvoted}">not voted</span>
+                <span>·</span>
+                <span th:text="#{poll.by(${poll.creatorUsername})}">by</span>
+                <span>·</span>
+                <span th:text="#{meta.questions(${poll.questionCount})}">0 questions</span>
+                <span>·</span>
+                <span th:text="#{meta.responses(${poll.responseCount})}">0 responses</span>
+                <span>·</span>
+                <span th:text="${poll.dueLabel}">deadline</span>
+            </div>
+        </li>
+    </ul>
+</div>
+
+<!-- Client-side "show more" for the Invited / Public sections (keeps long lists short by default). -->
+<script>
+    document.querySelectorAll('ul[data-paginate]').forEach(function (list) {
+        var limit = parseInt(list.getAttribute('data-paginate'), 10) || 5;
+        var items = Array.prototype.slice.call(list.children);
+        if (items.length <= limit) return;
+        items.slice(limit).forEach(function (li) { li.style.display = 'none'; });
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn secondary';
+        btn.style.marginTop = '0.4rem';
+        btn.textContent = (list.getAttribute('data-label') || 'Show all') + ' (' + items.length + ')';
+        list.parentNode.insertBefore(btn, list.nextSibling);
+        btn.addEventListener('click', function () {
+            items.forEach(function (li) { li.style.display = ''; });
+            btn.remove();
+        });
+    });
+</script>
+</body>
+</html>

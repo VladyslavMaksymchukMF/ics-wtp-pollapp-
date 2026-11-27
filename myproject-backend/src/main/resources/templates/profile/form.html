@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Edit profile')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div class="container">
+    <h1 th:text="#{profileform.title}">Edit profile</h1>
+
+    <form class="card" th:object="${profileForm}" th:action="@{/profile}" method="post">
+        <div th:if="${#fields.hasGlobalErrors()}" class="alert error-box">
+            <p class="error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">error</p>
+        </div>
+
+        <label for="email" th:text="#{profile.email}">Email</label>
+        <input type="email" id="email" th:field="*{email}"/>
+        <p class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">err</p>
+
+        <label for="newPassword"><span th:text="#{profile.newpassword}">New password</span> <span class="muted" th:text="#{profile.newpassword.hint}">(leave blank to keep current)</span></label>
+        <input type="password" id="newPassword" th:field="*{newPassword}"/>
+        <p class="error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}">err</p>
+
+        <div class="btn-row">
+            <button type="submit" class="btn" th:text="#{common.save}">Save</button>
+            <a class="btn secondary" th:href="@{/profile}" th:text="#{common.cancel}">Cancel</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>
